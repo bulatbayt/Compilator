@@ -1,57 +1,53 @@
 #include <stdio.h>
 #include <stdlib.h>
+
 #include "lexer.h"
+#include "tree.h"
 
-static const struct Token* s = NULL;   // массив токенов (раньше это была строка)
-static int p = 0;                      // номер текущего токена
+const struct Token* s = NULL;
+int                 p = 0;
 
-struct Node*  GetG (const struct Token* tokens);
-struct Node*  GetE ();
-struct Node*  GetT ();
-struct Node*  GetP ();
-struct Node*  GetN ();
-void SyntaxError ();
+struct Node*  GetG       (const struct Token* tokens);
+struct Node*  GetS       ();
+struct Node*  GetBlock   ();
+struct Node*  GetAssign  ();
+struct Node*  GetE       ();
+struct Node*  GetT       ();
+struct Node*  GetP       ();
+struct Node*  GetV       ();
+struct Node*  GetN       ();
+struct Node*  Seq_Append (struct Node* chain, struct Node* stmt);
 
-struct Node
-{
-    int type;
-    double val;
-    struct Node* left;
-    struct Node* right;
-};
-
-enum Operation_t
-{
-    ADD = 1,
-    SUB = 2,
-    MUL = 3,
-    DIV = 4,
-};
-
-enum NodeType
-{
-    NUM = 1,
-    VAR = 2,
-    OP  = 3
-};
-
-struct Node           *New_Node               (int type, double val, struct Node *left, struct Node *right);
-void                  Tree_Destroy            (struct Node* node);
-void                  Graph_Dump              (const struct Node* root, const char* dot_file, const char* png_file);
-void                  Run_Draw                (const struct Node* node, FILE* out);
+void  Require     (int type, const char* expected);
+void  SyntaxError (const char* expected);
+char* Read_File   (const char* filename);
 
 int main (int argc, char* argv[])
 {
-    const char* program = "10 + 2 + 3* (5+2 +3) /2$";
+    const char* program   = "x = 10 + 5*2;$";
+    char*       file_text = NULL;
+
+    if (argc > 1)
+    {
+        file_text = Read_File (argv[1]);
+        if (file_text == NULL)
+        {
+            printf ("Cannot read file '%s'\n", argv[1]);
+            return 1;
+        }
+        program = file_text;
+    }
 
     int count = 0;
     struct Token* tokens = Lexer_Run (program, &count);
 
-
     struct Node* tree = GetG (tokens);
-    Graph_Dump (tree, "dot/ast.dot", "png/ast.png");  
+    Graph_Dump (tree, "dot/ast.dot", "png/ast.png");
+
     Tree_Destroy (tree);
     free (tokens);
+    free (file_text);
+
     return 0;
 }
 
@@ -60,13 +56,50 @@ struct Node* GetG (const struct Token* tokens)
     s = tokens;
     p = 0;
 
-    struct Node* Tree = GetE ();
+    struct Node* tree = NULL;
 
-    if (s[p].type != T_END)
-        SyntaxError ();
+    while (s[p].type != T_END)
+        tree = Seq_Append (tree, GetS ());
 
     p++;
-    return Tree;
+    return tree;
+}
+
+struct Node* GetS ()
+{
+    if (s[p].type == T_LBRACE)
+        return GetBlock ();
+
+    return GetAssign ();
+}
+
+struct Node* GetBlock ()
+{
+    Require (T_LBRACE, "'{'");
+
+    struct Node* block = NULL;
+
+    while (s[p].type != T_RBRACE)
+    {
+        if (s[p].type == T_END)
+            SyntaxError ("'}'");
+
+        block = Seq_Append (block, GetS ());
+    }
+
+    p++;
+    return block;
+}
+
+struct Node* GetAssign ()
+{
+    struct Node* var = GetV ();
+
+    Require (T_ASSIGN, "'='");
+    struct Node* expr = GetE ();
+    Require (T_SEMI, "';'");
+
+    return New_Node (OP, ASSIGN, var, expr);
 }
 
 struct Node* GetE ()
@@ -80,12 +113,12 @@ struct Node* GetE ()
         struct Node* val2 = GetT ();
 
         if (op == T_PLUS)
-            val = New_Node (OP, ADD, val, val2);   
+            val = New_Node (OP, ADD, val, val2);
         else
             val = New_Node (OP, SUB, val, val2);
     }
 
-    return val;                                    
+    return val;
 }
 
 struct Node* GetT ()
@@ -99,13 +132,9 @@ struct Node* GetT ()
         struct Node* val2 = GetP ();
 
         if (op == T_MUL)
-        {
             val = New_Node (OP, MUL, val, val2);
-        }
         else
-        {
             val = New_Node (OP, DIV, val, val2);
-        }
     }
 
     return val;
@@ -113,141 +142,106 @@ struct Node* GetT ()
 
 struct Node* GetP ()
 {
-    struct Node* Tree = NULL;
-
     if (s[p].type == T_LPAR)
     {
         p++;
-        Tree = GetE ();
+        struct Node* val = GetE ();
 
         if (s[p].type != T_RPAR)
-            SyntaxError ();
+            SyntaxError ("')'");
 
         p++;
-        return Tree;
+        return val;
     }
 
     if (s[p].type == T_MINUS)
     {
-       p++;
+        p++;
         struct Node* zero    = New_Node (NUM, 0, NULL, NULL);
         struct Node* operand = GetP ();
+
         return New_Node (OP, SUB, zero, operand);
     }
-    else 
-        return GetN ();
+
+    if (s[p].type == T_ID)
+        return GetV ();
+
+    return GetN ();
+}
+
+struct Node* GetV ()
+{
+    if (s[p].type != T_ID)
+        SyntaxError ("variable name");
+
+    struct Node* node = New_var (s[p].name);
+    p++;
+
+    return node;
 }
 
 struct Node* GetN ()
 {
     if (s[p].type != T_NUM)
-        SyntaxError ();
+        SyntaxError ("number, variable or '('");
 
-    struct Node* Tree = New_Node(NUM, s[p].value, NULL, NULL);
+    struct Node* node = New_Node (NUM, s[p].value, NULL, NULL);
     p++;
-
-    return Tree;
-}
-
-void SyntaxError ()
-{
-    printf ("Syntax Error at pos %d\n", s[p].pos);
-    exit (1);
-}
-
-struct Node*          New_Node                (int type, double val, struct Node* left, struct Node* right)
-{
-    struct Node* node = (struct Node*) calloc (1, sizeof (struct Node));
-    assert (node != NULL);
-
-    node->type  = type;
-    node->val   = val;
-    node->left  = left;
-    node->right = right;
 
     return node;
 }
 
-void                  Tree_Destroy            (struct Node* node)
+struct Node* Seq_Append (struct Node* chain, struct Node* stmt)
 {
-    if (node == NULL)
-        return;
+    if (stmt == NULL)
+        return chain;
 
-    Tree_Destroy (node->left);
-    Tree_Destroy (node->right);
-    free (node);
+    if (chain == NULL)
+        return stmt;
+
+    return New_Node (OP, SEQ, chain, stmt);
 }
 
-void                  Graph_Dump              (const struct Node* root, const char* dot_file, const char* png_file)
+void Require (int type, const char* expected)
 {
-    if (root == NULL)
-        return;
+    if (s[p].type != type)
+        SyntaxError (expected);
 
-    FILE* out = fopen (dot_file, "w");
-    if (out == NULL)
-        return;
-
-    fprintf (out, "digraph G {\n");
-    fprintf (out, "  rankdir = TB;\n");
-    fprintf (out, "  node [shape = Mrecord, style = filled, fontname = \"Arial\"];\n\n");
-
-    Run_Draw (root, out);
-
-    fprintf (out, "}\n");
-    fclose (out);
-
-    char cmd[256] = { 0 };
-    snprintf (cmd, sizeof (cmd), "dot -Tpng %s -o %s", dot_file, png_file);
-    system   (cmd);
-
+    p++;
 }
 
-void                  Run_Draw                (const struct Node* node, FILE* out)
+void SyntaxError (const char* expected)
 {
-    if (node == NULL)
-        return;
+    printf ("Syntax Error at pos %d: expected %s\n", s[p].pos, expected);
+    exit (1);
+}
 
-    if (node->type == NUM)
-    {
-        fprintf (out, "  N%p [label = \"{ NUM | %lg }\", fillcolor = \"#C0E0FF\"];\n",
-                (void*)node, node->val);
-    }
-    else if (node->type == VAR)
-    {
-        const char* color = "#FFE4B5";
+char* Read_File (const char* filename)
+{
+    FILE* file = fopen (filename, "rb");
+    if (file == NULL)
+        return NULL;
 
-        if ((char)node->val == 'x')
-        {
-            color = "#98FB98";
-        }
+    fseek (file, 0, SEEK_END);
+    long size = ftell (file);
+    fseek (file, 0, SEEK_SET);
 
-        fprintf (out, "  N%p [label = \"{ VAR | %c }\", fillcolor = \"%s\"];\n",
-                (void*)node, (char)node->val, color);
-    }
-    else if (node->type == OP)
+    if (size < 0)
     {
-        const char* op_name = " ";
-        const char* color   = "#FFB6C1";
-        switch ((int)node->val)
-        {
-            case ADD: op_name = "ADD (+)"; color = "#FFD700"; break;
-            case SUB: op_name = "SUB (-)"; color = "#FFA07A"; break;
-            case MUL: op_name = "MUL (*)"; color = "#DDA0DD"; break;
-            case DIV: op_name = "DIV (/)"; color = "#87CEFA"; break;
-        }
-        fprintf (out, "  N%p [label = \"{ OP | %s }\", fillcolor = \"%s\"];\n",
-                (void*)node, op_name, color);
+        fclose (file);
+        return NULL;
     }
 
-    if (node->left != NULL)
+    char* buffer = (char*) calloc ((size_t) size + 1, sizeof (char));
+    if (buffer == NULL)
     {
-        fprintf (out, "  N%p -> N%p [dir=both; color = \"#00bc7e\"; arrowsize = 0.7];\n", (void*)node, (void*)node->left);
-        Run_Draw (node->left, out);
+        fclose (file);
+        return NULL;
     }
 
-    if (node->right != NULL)
-    {
-        fprintf (out, "  N%p -> N%p [dir=both; color = \"#05875c\"; arrowsize = 0.7];\n", (void*)node, (void*)node->right);
-        Run_Draw (node->right, out);
-    }
+    size_t got = fread (buffer, sizeof (char), (size_t) size, file);
+    buffer[got] = '\0';
+
+    fclose (file);
+    return buffer;
 }
