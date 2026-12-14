@@ -1,3 +1,6 @@
+#ifndef LEXER_H
+#define LEXER_H
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <ctype.h>
@@ -44,9 +47,11 @@ struct Token
 };
 
 struct Token* Lexer_Run    (const char* src, int* count);
-void          skip_space   (const char* src, int* p);
+void          skip_simvols   (const char* src, int* p);
 struct Token  Read_NUM     (const char* src, int* p);
 struct Token  Make_Token   (int type, int pos);
 void          Add          (struct Token** tokens, int* count, int* capacity, struct Token tok);
 void          Lexer_Error  (const char* src, int pos, const char* msg);
 void          Print_Tokens (const struct Token* tokens, int count);
+
+#endif
