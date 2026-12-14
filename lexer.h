@@ -41,17 +41,17 @@ enum TokType
 
 struct Token
 {
+    char name[64];
     int type;
     int value;   
     int pos;    
 };
 
-struct Token* Lexer_Run    (const char* src, int* count);
-void          skip_simvols   (const char* src, int* p);
-struct Token  Read_NUM     (const char* src, int* p);
-struct Token  Make_Token   (int type, int pos);
-void          Add          (struct Token** tokens, int* count, int* capacity, struct Token tok);
-void          Lexer_Error  (const char* src, int pos, const char* msg);
-void          Print_Tokens (const struct Token* tokens, int count);
-
+struct Token* Lexer_Run               (const char* src, int* count);
+void          skip_space_and_comments (const char* src, int* p);
+struct Token  Read_NUM                (const char* src, int* p);
+struct Token  Make_Token              (int type, int pos);
+void          Add                     (struct Token** tokens, int* count, int* capacity, struct Token tok);
+void          Lexer_Error             (int pos, const char* msg);
+struct Token  Read_ID (const char* src, int* p);
 #endif
