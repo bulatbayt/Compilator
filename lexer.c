@@ -1,17 +1,5 @@
 #include "lexer.h"
 
-int main (int argc, char* argv[])
-{
-    const char* program = "10 + 202*(3 - 1)$";
-
-    int count = 0;
-    struct Token* tokens = Lexer_Run (program, &count);
-
-    Print_Tokens (tokens, count);
-
-    free (tokens);
-    return 0;
-}
 
 struct Token* Lexer_Run (const char* src, int* count)
 {
@@ -26,7 +14,7 @@ struct Token* Lexer_Run (const char* src, int* count)
 
     while (end == 0)
     {
-        skip_space (src, &p);
+        skip_simvols (src, &p);
         char c = src[p];
 
         if (c == '\0')
@@ -65,10 +53,21 @@ struct Token* Lexer_Run (const char* src, int* count)
     return tokens;
 }
 
-void skip_space (const char* src, int* p)
+void skip_simvols (const char* src, int* p)
 {
     while (isspace ((unsigned char) src[*p]))
         (*p)++;
+
+    if ( src[*p] == '/' && src[(*p) + 1] == '/')
+    {
+        while ( src[*p] != '\n' && src[*p] != '\0')
+        {
+            (*p)++;
+        }
+        skip_simvols (src, p);
+    }
+    
+
 }
 
 struct Token Read_NUM (const char* src, int* p)
