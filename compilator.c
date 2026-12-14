@@ -1,72 +1,74 @@
 #include <stdio.h>
-#include <assert.h>
 #include <stdlib.h>
+#include "lexer.h"
 
-static const char* s = NULL; static int p = 0;
+static const struct Token* s = NULL;   // массив токенов (раньше это была строка)
+static int p = 0;                      // номер текущего токена
 
+int  GetG (const struct Token* tokens);
+int  GetE ();
+int  GetT ();
+int  GetP ();
+int  GetN ();
+void SyntaxError ();
 
-int GetG (const char* str);
-int GetE ( );
-int GetT ( );
-int GetP ( );
-int GetN ( );
-int SyntaxError();
-
-int main()
+int main (int argc, char* argv[])
 {
+    const char* program = "// первая\n// вторая\n5$";
 
-    printf ("%d\n", GetG ("10+202+21*20*(219+1)+1$"));
+    int count = 0;
+    struct Token* tokens = Lexer_Run (program, &count);
 
+    printf ("%d\n", GetG (tokens));
+
+    free (tokens);
     return 0;
 }
 
-
-int GetG (const char* str )
+int GetG (const struct Token* tokens)
 {
-    
-    s = str;
+    s = tokens;
     p = 0;
 
-    int val = GetE();
+    int val = GetE ();
 
-    if (s[p] != '$')
-        SyntaxError();
+    if (s[p].type != T_END)
+        SyntaxError ();
 
     p++;
-
-    //printf ("%d\n", val);
     return val;
 }
 
 int GetE ()
 {
-    int val = GetT();
-    while (s[p] == '+' || s[p] == '-')
+    int val = GetT ();
+
+    while (s[p].type == T_PLUS || s[p].type == T_MINUS)
     {
-        int op = s[p];
+        int op = s[p].type;
         p++;
-        int val2 = GetT();
-        if (op == '+')
-        {
+        int val2 = GetT ();
+
+        if (op == T_PLUS)
             val += val2;
-        }
         else
             val -= val2;
     }
 
-    //printf ("%d\n", val);
     return val;
 }
 
 int GetT ()
 {
-    int val = GetP();
-    while (s[p] == '*' || s[p] == '/')
+    int val = GetP ();
+
+    while (s[p].type == T_MUL || s[p].type == T_DIV)
     {
-        int op = s[p];
+        int op = s[p].type;
         p++;
-        int val2 = GetP();
-        if (op == '*')
+        int val2 = GetP ();
+
+        if (op == T_MUL)
         {
             val *= val2;
         }
@@ -74,64 +76,52 @@ int GetT ()
         {
             if (val2 == 0)
             {
-                printf ("Thank for delenie na null\n");
+                printf ("Division by zero\n");
                 exit (1);
             }
             val /= val2;
-            
         }
     }
+
     return val;
 }
 
 int GetP ()
 {
-    if ( s[p] == '(')
+    if (s[p].type == T_LPAR)
     {
         p++;
         int val = GetE ();
-        if (s[p] != ')')
-        {
+
+        if (s[p].type != T_RPAR)
             SyntaxError ();
-        }
+
         p++;
-        //printf ("%d\n", val);
         return val;
     }
 
-    else
+    if (s[p].type == T_MINUS)
     {
-    //printf ("%d\n", val);
-        return GetN();
+        p++;
+        return -GetP ();
     }
+    else 
+        return GetN ();
 }
 
-int GetN ( )
+int GetN ()
 {
-    int val = 0;
-    int start = p;
-    while ('0' <= s[p] && s[p] <= '9')
-    {
-        val = val*10 + s[p] - '0';
-        p++;
-    }
-    if (start == p)
-    {
-        SyntaxError();
-    }
-    //printf ("%d\n", val);
+    if (s[p].type != T_NUM)
+        SyntaxError ();
+
+    int val = s[p].value;
+    p++;
+
     return val;
 }
 
-
-int SyntaxError  ()
+void SyntaxError ()
 {
-    if ( s[p] == '\0')
-    {
-        printf ("Unexpented end of input\n");
-        exit (1);
-    }
-    printf ("Error <%d> %c\n", p, s[p]);
-    exit   (1);
-    return 0;
+    printf ("Syntax Error at pos %d\n", s[p].pos);
+    exit (1);
 }
