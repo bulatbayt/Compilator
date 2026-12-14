@@ -1,24 +1,27 @@
 #include <stdio.h>
 #include <assert.h>
+#include <stdlib.h>
 
 static const char* s = NULL; static int p = 0;
 
 
-int GetG ( char* str);
-int GetE ();
-int GetT ();
-int GetP ();
-int GetN ();
+int GetG (const char* str);
+int GetE ( );
+int GetT ( );
+int GetP ( );
+int GetN ( );
 int SyntaxError();
 
 int main()
 {
 
-    printf ("%d", GetG ("10+202+21*20*(219+1)+1$"));
+    printf ("%d\n", GetG ("10+202+21*20*(219+1)+1$"));
 
+    return 0;
 }
 
-int GetG (char* str)
+
+int GetG (const char* str )
 {
     
     s = str;
@@ -68,10 +71,16 @@ int GetT ()
             val *= val2;
         }
         else
+        {
+            if (val2 == 0)
+            {
+                printf ("Thank for delenie na null\n");
+                exit (1);
+            }
             val /= val2;
+            
+        }
     }
-
-    //printf ("%d\n", val);
     return val;
 }
 
@@ -81,33 +90,48 @@ int GetP ()
     {
         p++;
         int val = GetE ();
-        assert (s[p] == ')');
+        if (s[p] != ')')
+        {
+            SyntaxError ();
+        }
         p++;
         //printf ("%d\n", val);
         return val;
     }
 
     else
+    {
     //printf ("%d\n", val);
         return GetN();
+    }
 }
 
-int GetN ()
+int GetN ( )
 {
     int val = 0;
+    int start = p;
     while ('0' <= s[p] && s[p] <= '9')
     {
         val = val*10 + s[p] - '0';
         p++;
-        //был сдвиг
+    }
+    if (start == p)
+    {
+        SyntaxError();
     }
     //printf ("%d\n", val);
     return val;
 }
 
 
-int SyntaxError()
+int SyntaxError  ()
 {
-    printf ("Error\n");
+    if ( s[p] == '\0')
+    {
+        printf ("Unexpented end of input\n");
+        exit (1);
+    }
+    printf ("Error <%d> %c\n", p, s[p]);
+    exit   (1);
     return 0;
 }
