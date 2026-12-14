@@ -1,0 +1,42 @@
+#ifndef TREE_H
+#define TREE_H
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+#include <assert.h>
+
+struct Node
+{
+    int type;
+    double val;
+    char* name;
+    struct Node* left;
+    struct Node* right;
+};
+
+enum OpCode
+{
+    ADD = 1,
+    SUB = 2,
+    MUL = 3,
+    DIV = 4,
+    ASSIGN, 
+    SEQ,
+};
+
+enum NodeType
+{
+    NUM = 1,
+    VAR = 2,
+    OP  = 3
+};
+
+struct Node           *New_Node               (int type, double val, struct Node *left, struct Node *right);
+void                  Tree_Destroy            (struct Node* node);
+void                  Graph_Dump              (const struct Node* root, const char* dot_file, const char* png_file);
+void                  Run_Draw                (const struct Node* node, FILE* out);
+struct Node*          New_var                 ( const char* name);
+
+#endif
