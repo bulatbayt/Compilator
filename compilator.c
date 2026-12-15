@@ -4,12 +4,13 @@
 #include "lexer.h"
 #include "tree.h"
 
-const struct Token* s = NULL;
-int                 p = 0;
+static const struct Token* s = NULL;
+static int                 p = 0;
 
 struct Node*  GetIf      ();
 struct Node*  GetElse    (struct Node* if_body);
 struct Node*  GetWhile   ();
+struct Node*  GetPrint   ();
 struct Node*  GetC       ();
 struct Node*  GetG       ();
 struct Node*  GetS       ();
@@ -26,9 +27,10 @@ void  Require     (int type, const char* expected);
 void  SyntaxError (const char* expected);
 char* Read_File   (const char* filename);
 
+
 int main (int argc, char* argv[])
 {
-    const char* program   = "sail (1) { luffy = 100; }$";
+    const char* program   = "pirate (5 != 2) { sail_2 = 3; zoro = 3;} marine { luffy = 2;} sanji = 5;$";
     char*       file_text = NULL;
 
     if (argc > 1)
@@ -42,6 +44,11 @@ int main (int argc, char* argv[])
         program = file_text;
     }
 
+
+    struct Node* tree1 = NULL;
+    char* input = NULL; 
+    Upload_Data (&input, &tree1, "txt/database.txt");
+
     int count = 0;
     struct Token* tokens = Lexer_Run (program, &count);
     s = tokens;
@@ -49,7 +56,14 @@ int main (int argc, char* argv[])
 
     struct Node* tree = GetG ();
     Graph_Dump (tree, "dot/ast.dot", "png/ast.png");
+    Graph_Dump (tree1, "dot/ast_1.dot", "png/ast_1.png");
 
+    FILE* Tree_save = fopen ("txt/Tree_save.ast", "w");
+    assert (Tree_save != NULL);
+
+    Save_Tree (tree, Tree_save);
+
+    fclose (Tree_save);
     Tree_Destroy (tree);
     free (tokens);
     free (file_text);
@@ -94,6 +108,15 @@ struct Node*  GetWhile ()
     return New_Node (OP, WHILE, val1, val2);
 }
 
+struct Node*  GetPrint   ()
+{
+    Require (T_PRINT, "'shout");
+    Require (T_LPAR, "'('");        
+    struct Node* text = GetE ();
+    Require (T_RPAR, "')'");
+    Require (T_SEMI, "';'");
+    return New_Node (OP, PRINT, text, NULL);
+}
 
 struct Node* GetC ()
 {
@@ -142,6 +165,9 @@ struct Node* GetS ()
 
     if (s[p].type == T_WHILE)
         return GetWhile ();
+
+    if (s[p].type == T_PRINT)
+        return GetPrint ();
 
     if (s[p].type == T_LBRACE)
         return GetBlock ();
