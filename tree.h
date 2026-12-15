@@ -24,6 +24,16 @@ enum OpCode
     DIV = 4,
     ASSIGN, 
     SEQ,
+    EQ,         
+    NEQ,       
+    LT,        
+    GT,        
+    LE,        
+    GE, 
+    IF,
+    ELSE,
+    WHILE,
+    PRINT,       
 };
 
 enum NodeType
