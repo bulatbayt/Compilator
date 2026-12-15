@@ -6,6 +6,7 @@
 #include <string.h>
 #include <ctype.h>
 #include <assert.h>
+#include <sys/stat.h>
 
 struct Node
 {
@@ -48,5 +49,10 @@ void                  Tree_Destroy            (struct Node* node);
 void                  Graph_Dump              (const struct Node* root, const char* dot_file, const char* png_file);
 void                  Run_Draw                (const struct Node* node, FILE* out);
 struct Node*          New_var                 ( const char* name);
+void                  Save_Tree               (struct Node* node, FILE* file_save);
+struct Node*          Load_Tree_From_Buffer   (char** ptr);
+int                   ReadFromFile            (const char* name_file, char** buffer);
+void                  Upload_Data             (char** buffer, struct Node** Tree_1, const char* database);
+void                  SkipSpace               (char **ptr);
 
 #endif
