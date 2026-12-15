@@ -83,12 +83,22 @@ void                  Run_Draw                (const struct Node* node, FILE* ou
         const char* color   = "#FFB6C1";
         switch ((int)node->val)
         {
-            case ADD: op_name = "ADD (+)"; color = "#FFD700"; break;
-            case SUB: op_name = "SUB (-)"; color = "#FFA07A"; break;
-            case MUL: op_name = "MUL (*)"; color = "#DDA0DD"; break;
-            case DIV: op_name = "DIV (/)"; color = "#87CEFA"; break;
+            case ADD: op_name   = "ADD (+)";     color = "#FFD700"; break;
+            case SUB: op_name   = "SUB (-)";     color = "#FFD700"; break;
+            case MUL: op_name   = "MUL (*)";     color = "#FFD700"; break;
+            case DIV: op_name   = "DIV (/)";     color = "#FFD700"; break;
             case ASSIGN: op_name = "ASSIGN (=)"; color = "#FFDEAD"; break;
-            case SEQ: op_name = "SEQ (;)"; color = "#E6E6FA"; break;
+            case SEQ: op_name   = "SEQ (;)";     color = "#E6E6FA"; break;
+            case EQ: op_name    = "EQ (==)";     color = "#E6E6FA"; break;
+            case NEQ: op_name   = "NEQ (!=)";    color = "#E6E6FA"; break;
+            case LT: op_name = "LT (\\<)";  color = "#E6E6FA"; break;
+            case GT: op_name = "GT (\\>)";  color = "#E6E6FA"; break;
+            case LE: op_name = "LE (\\<=)"; color = "#E6E6FA"; break;
+            case GE: op_name = "GE (\\>=)"; color = "#E6E6FA"; break;
+            case IF: op_name    = "IF ";         color = "#e11496"; break;
+            case ELSE: op_name  = "ELSE ";       color = "#e11496"; break;
+            case WHILE: op_name = "WHILE ";      color = "#5b5be4"; break;
+            case PRINT: op_name = "PRINT ";      color = "#ca7900"; break;
         }
         fprintf (out, "  N%p [label = \"{ OP | %s }\", fillcolor = \"%s\"];\n",
                 (void*)node, op_name, color);
