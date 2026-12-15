@@ -7,7 +7,11 @@
 const struct Token* s = NULL;
 int                 p = 0;
 
-struct Node*  GetG       (const struct Token* tokens);
+struct Node*  GetIf      ();
+struct Node*  GetElse    (struct Node* if_body);
+struct Node*  GetWhile   ();
+struct Node*  GetC       ();
+struct Node*  GetG       ();
 struct Node*  GetS       ();
 struct Node*  GetBlock   ();
 struct Node*  GetAssign  ();
@@ -24,7 +28,7 @@ char* Read_File   (const char* filename);
 
 int main (int argc, char* argv[])
 {
-    const char* program   = "x = 10 + 5*2;$";
+    const char* program   = "sail (1) { luffy = 100; }$";
     char*       file_text = NULL;
 
     if (argc > 1)
@@ -40,8 +44,10 @@ int main (int argc, char* argv[])
 
     int count = 0;
     struct Token* tokens = Lexer_Run (program, &count);
+    s = tokens;
+    p = 0;
 
-    struct Node* tree = GetG (tokens);
+    struct Node* tree = GetG ();
     Graph_Dump (tree, "dot/ast.dot", "png/ast.png");
 
     Tree_Destroy (tree);
@@ -51,11 +57,75 @@ int main (int argc, char* argv[])
     return 0;
 }
 
-struct Node* GetG (const struct Token* tokens)
+struct Node*  GetIf    () 
 {
-    s = tokens;
-    p = 0;
+    Require (T_IF, "'pirate'");
+    struct Node* val1 = NULL;
+    struct Node* val2 = NULL;
+    Require (T_LPAR, "'('");        
+    val1 = GetC ();
+    Require (T_RPAR, "')'");
+    val2 = GetBlock ();
+    if (s[p].type == T_ELSE)
+    {
+        return New_Node (OP, IF, val1, GetElse (val2));
+    }
+    return New_Node (OP, IF, val1, val2);
+    
+}
 
+struct Node*  GetElse    (struct Node* if_body) 
+{
+    Require (T_ELSE, "'marine'");
+    struct Node* else_body = NULL;
+    else_body = GetBlock ();
+    return New_Node (OP, ELSE, if_body, else_body);
+}
+
+struct Node*  GetWhile ()
+{
+    Require (T_WHILE, "'sail");
+    struct Node* val1 = NULL;
+    struct Node* val2 = NULL;
+    Require (T_LPAR, "'('");        
+    val1 = GetC ();
+    Require (T_RPAR, "')'");
+    val2 = GetBlock ();
+    return New_Node (OP, WHILE, val1, val2);
+}
+
+
+struct Node* GetC ()
+{
+
+    struct Node* val1 = GetE();
+    if (s[p].type == T_EQ  ||
+        s[p].type == T_NEQ ||
+        s[p].type == T_LT  ||
+        s[p].type == T_GT  ||
+        s[p].type == T_LE  ||
+        s[p].type == T_GE)
+    {
+        int type = s[p].type;
+        p++;
+        struct Node* val2 = GetE();
+        switch (type)
+        {
+            case T_EQ:     return New_Node (OP, EQ, val1, val2);    break;
+            case T_NEQ:    return New_Node (OP, NEQ, val1, val2);   break;
+            case T_LT:     return New_Node (OP, LT, val1, val2);    break;
+            case T_GT:     return New_Node (OP, GT, val1, val2);    break;
+            case T_LE:     return New_Node (OP, LE, val1, val2);    break;
+            case T_GE:     return New_Node (OP, GE, val1, val2);    break;
+            default: SyntaxError("Expected other opperation");
+        }
+    }
+
+    return val1;
+}
+
+struct Node* GetG ()
+{
     struct Node* tree = NULL;
 
     while (s[p].type != T_END)
@@ -67,6 +137,12 @@ struct Node* GetG (const struct Token* tokens)
 
 struct Node* GetS ()
 {
+    if (s[p].type == T_IF)
+        return GetIf ();
+
+    if (s[p].type == T_WHILE)
+        return GetWhile ();
+
     if (s[p].type == T_LBRACE)
         return GetBlock ();
 
