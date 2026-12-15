@@ -6,6 +6,7 @@
 #include <ctype.h>
 #include <assert.h>
 #include <limits.h>
+#include <string.h>
 
 enum TokType
 {
@@ -53,5 +54,5 @@ struct Token  Read_NUM                (const char* src, int* p);
 struct Token  Make_Token              (int type, int pos);
 void          Add                     (struct Token** tokens, int* count, int* capacity, struct Token tok);
 void          Lexer_Error             (int pos, const char* msg);
-struct Token  Read_ID (const char* src, int* p);
+struct Token  Read_ID                 (const char* src, int* p);
 #endif
