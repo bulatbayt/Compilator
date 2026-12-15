@@ -53,7 +53,57 @@ struct Token* Lexer_Run (const char* src, int* count)
             case ';': type = T_SEMI;   break;
             case '{': type = T_LBRACE; break;
             case '}': type = T_RBRACE; break;
-            case '=': type = T_ASSIGN; break;
+            case '=': 
+            {
+                c = src[p+1];
+                if (c == '=')
+                {
+                    type = T_EQ;
+                    p++;
+                }
+                else
+                    type = T_ASSIGN; 
+                break;
+            }
+
+            case '!': 
+            {
+                c = src[p+1];
+                if (c == '=')
+                {
+                    type = T_NEQ;
+                    p++;
+                }
+                else 
+                    Lexer_Error (p, "uncorrect opperation: Expected !="); 
+                break;
+            }
+
+            case '<': 
+            {
+                c = src[p+1];
+                if (c == '=')
+                {
+                    type = T_LE;
+                    p++;
+                }
+                else
+                    type = T_LT; 
+                break;
+            }
+
+            case '>': 
+            {
+                c = src[p+1];
+                if (c == '=')
+                {
+                    type = T_GE;
+                    p++;
+                }
+                else
+                    type = T_GT; 
+                break;
+            }
 
 
             default:
@@ -155,8 +205,13 @@ struct Token Read_ID (const char* src, int* p)
         tok.name[len] = src[*p];
         len++;
         (*p)++;
-    }
+    } // switch case
     tok.name[len] = '\0';
+
+    if (strcmp(tok.name, "pirate") == 0) tok.type = T_IF;
+    if (strcmp(tok.name, "marine") == 0) tok.type = T_ELSE;
+    if (strcmp(tok.name, "sail")   == 0) tok.type = T_WHILE;
+    if (strcmp(tok.name, "shout") == 0)  tok.type = T_PRINT;
 
     return tok;
 }
