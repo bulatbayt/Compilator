@@ -1,11 +1,2 @@
-pirate (5 - 2 ) 
-{ 
-    sail_2 = 3; zoro = 3;
-} 
-marine 
-{ 
-    luffy = 2;
-}
-zoro = 5 -2;
-sanji = 9;
+shout (10 * 3 - 26 + 12);
 $
