@@ -38,6 +38,40 @@ void                  Tree_Destroy            (struct Node* node)
     free (node);
 }
 
+void Html_Dump (const char* html_file, const char* img1,const char* program_name)
+{
+    assert (html_file != NULL);
+
+    FILE* html = fopen (html_file, "w");
+    if (html == NULL)
+        return;
+
+    fprintf (html, "<body style=\"background-color: #2d1f45a5; color: #ff0000; font-family: Arial, sans-serif;\">\n");
+
+    fprintf (html, "<p style=\"text-align: center; color: white; font-size: 30px;\"><b>%s Dump</b></p>\n", program_name);
+
+    if (img1 != NULL)
+    {
+        fprintf (html, "<div align=\"center\" style=\"margin-bottom: 20px;\"><img src=\"../png/FRKT_logo.png\" width=\"400\" height=\"200\"></div>\n");
+
+        fprintf (html, "<div style=\"display: flex; justify-content: center; align-items: flex-start; gap: 20px;\">\n");
+
+        fprintf (html, "  <div style=\"display: flex; flex-direction: column; gap: 20px;\">\n");
+        fprintf (html, "    <div>\n");
+        fprintf (html, "      <p style=\"margin: 0 0 8px 0; font-size: 18px; color: #ffffff;\"><b>Дерево %s</b></p>\n", program_name);
+        fprintf (html, "      <img src=\"%s\" width=\"600\" height=\"600\" style=\"border: 1px solid #555;\">\n", img1);
+        fprintf (html, "    </div>\n");
+
+        fprintf (html, "</div>\n");
+    }
+    fprintf (html, "</body>\n");
+    fclose (html);
+
+    char cmd[256] = { 0 };
+    snprintf (cmd, sizeof (cmd), "start %s", html_file);
+    system   (cmd);
+}
+
 void                  Graph_Dump              (const struct Node* root, const char* dot_file, const char* png_file)
 {
     if (root == NULL)
@@ -119,7 +153,7 @@ void                  Run_Draw                (const struct Node* node, FILE* ou
 
 void                  Save_Tree               (struct Node* node, FILE* file_save)
 {
-    if (node == NULL) 
+    if (node == NULL)
     {
         fprintf(file_save, "( ) ");
         return;
@@ -137,12 +171,12 @@ void                  Save_Tree               (struct Node* node, FILE* file_sav
 
     Save_Tree(node->left, file_save);
     Save_Tree(node->right, file_save);
-    
+
     fprintf(file_save, ") ");
 
 }
 
-void                  Upload_Data             (char** buffer, struct Node** Tree_1, const char* database)
+int                  Upload_Data             (char** buffer, struct Node** Tree_1, const char* database)
 {
     int size = ReadFromFile (database, buffer);
 
@@ -151,42 +185,45 @@ void                  Upload_Data             (char** buffer, struct Node** Tree
         char* ptr = *buffer;
         *Tree_1 = Load_Tree_From_Buffer(&ptr);
         free(*buffer);
+        return 0;
     }
+    else
+        return 1;
 
 }
 
 
 struct Node*   Load_Tree_From_Buffer   (char** ptr)
 {
-    while (**ptr == ' ' || **ptr == '\n') 
+    while (**ptr == ' ' || **ptr == '\n')
         (*ptr)++;
 
-    if (**ptr == '\0') 
+    if (**ptr == '\0')
         return NULL;
 
-    if (**ptr == '(') 
+    if (**ptr == '(')
     {
         (*ptr)++;
-        while (**ptr == ' ' || **ptr == '\n') 
+        while (**ptr == ' ' || **ptr == '\n')
             (*ptr)++;
 
-        if (**ptr == ')') 
+        if (**ptr == ')')
         {
             (*ptr)++;
-            return NULL; 
+            return NULL;
         }
 
         char buffer[1024] = {0};
         int i = 0;
 
-        while (**ptr != '(' && **ptr != ')' && **ptr != '\0' && i < 1023) 
+        while (**ptr != '(' && **ptr != ')' && **ptr != '\0' && i < 1023)
         {
             buffer[i++] = **ptr;
             (*ptr)++;
         }
         buffer[i] = '\0';
 
-        while (i > 0 && (buffer[i-1] == ' ' || buffer[i-1] == '\n')) 
+        while (i > 0 && (buffer[i-1] == ' ' || buffer[i-1] == '\n'))
         {
             buffer[i-1] = '\0';
             i--;
@@ -200,27 +237,27 @@ struct Node*   Load_Tree_From_Buffer   (char** ptr)
         }
         double figure = strtod (val, NULL);
         //double val = strtod (buffer, NULL);
-        
+
         struct Node* node = NULL;
 
         if      ( strcmp (name, "NUM") == 0) node = New_Node  (NUM, figure, NULL, NULL);
         else if ( strcmp (name, "VAR") == 0) node = New_var   (val);
         else if ( strcmp (name, "OP")  == 0)  node = New_Node (OP, figure, NULL, NULL);
-        
-        //node = Add(parrent, buffer, main_tree, choise);   
 
-        while (**ptr == ' ') 
+        //node = Add(parrent, buffer, main_tree, choise);
+
+        while (**ptr == ' ')
             (*ptr)++;
 
         node->left  = Load_Tree_From_Buffer(ptr);
         node->right = Load_Tree_From_Buffer(ptr);
 
-        while (**ptr == ' ' || **ptr == '\n') 
+        while (**ptr == ' ' || **ptr == '\n')
             (*ptr)++;
 
-        if (**ptr == ')') 
+        if (**ptr == ')')
             (*ptr)++;
-    
+
         return node;
     }
 
@@ -242,19 +279,19 @@ int Compare_Tree (const struct Node* tree1, const struct Node* tree2)
 
     if (tree1->type == tree2->type)
     {
-        if ( tree1->type == NUM && fabs(tree2->val - tree1->val) >= 1e-9) 
+        if ( tree1->type == NUM && fabs(tree2->val - tree1->val) >= 1e-9)
         {
             return 1;
         }
         if ( tree1->type == OP && (tree2->val != tree1->val))
-        {  
+        {
             return 1;
         }
         if ( tree1->type == VAR && (strcmp (tree2->name, tree1->name)) != 0)
-        { 
+        {
             return 1;
         }
-        
+
         int left_stick =  Compare_Tree (tree1->left,  tree2->left);
         int right_stick = Compare_Tree (tree1->right, tree2->right);
 
@@ -265,5 +302,5 @@ int Compare_Tree (const struct Node* tree1, const struct Node* tree2)
     {
         return 1;
     }
-   
+
 }

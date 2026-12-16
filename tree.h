@@ -24,18 +24,18 @@ enum OpCode
     SUB = 2,
     MUL = 3,
     DIV = 4,
-    ASSIGN, 
+    ASSIGN,
     SEQ,
-    EQ,         
-    NEQ,       
-    LT,        
-    GT,        
-    LE,        
-    GE, 
+    EQ,
+    NEQ,
+    LT,
+    GT,
+    LE,
+    GE,
     IF,
     ELSE,
     WHILE,
-    PRINT,       
+    PRINT,
 };
 
 enum NodeType
@@ -47,12 +47,19 @@ enum NodeType
 
 struct Node           *New_Node               (int type, double val, struct Node *left, struct Node *right);
 void                  Tree_Destroy            (struct Node* node);
+struct Node*          New_var                 ( const char* name);
+
+
 void                  Graph_Dump              (const struct Node* root, const char* dot_file, const char* png_file);
 void                  Run_Draw                (const struct Node* node, FILE* out);
-struct Node*          New_var                 ( const char* name);
+void                  Html_Dump               (const char* html_file, const char* img1,const char* program_name);
+
+
 void                  Save_Tree               (struct Node* node, FILE* file_save);
 struct Node*          Load_Tree_From_Buffer   (char** ptr);
-void                  Upload_Data             (char** buffer, struct Node** Tree_1, const char* database);
+int                   Upload_Data             (char** buffer, struct Node** Tree_1, const char* database);
+
+
 void                  Run_Compare             (struct Node* tree1, struct Node* tree2);
 int                   Compare_Tree            (const struct Node* tree1, const struct Node* tree2);
 

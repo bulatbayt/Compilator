@@ -50,7 +50,7 @@ int main (int argc, char* argv[])
 
 
     struct Node* tree_load = NULL;
-    char* input = NULL; 
+    char* input = NULL;
     //Upload_Data (&input, &tree_load, "txt/database.txt");
 
     int count = 0;
@@ -63,6 +63,7 @@ int main (int argc, char* argv[])
     Graph_Dump (tree, "dot/ast.dot", "png/ast.png");
     //Graph_Dump (tree_load, "dot/ast_1.dot", "png/ast_1.png");
     //Run_Compare (tree, tree_load);
+    Html_Dump ("html/fronted_out.html", "../png/ast_load.png", "Fronted.c");
 
 
     FILE* Tree_save = fopen ("txt/tree.ast", "w");
@@ -77,12 +78,12 @@ int main (int argc, char* argv[])
     return 0;
 }
 
-struct Node*  GetIf    () 
+struct Node*  GetIf    ()
 {
     Require (T_IF, "'pirate'");
     struct Node* val1 = NULL;
     struct Node* val2 = NULL;
-    Require (T_LPAR, "'('");        
+    Require (T_LPAR, "'('");
     val1 = GetC ();
     Require (T_RPAR, "')'");
     val2 = GetBlock ();
@@ -91,10 +92,10 @@ struct Node*  GetIf    ()
         return New_Node (OP, IF, val1, GetElse (val2));
     }
     return New_Node (OP, IF, val1, val2);
-    
+
 }
 
-struct Node*  GetElse    (struct Node* if_body) 
+struct Node*  GetElse    (struct Node* if_body)
 {
     Require (T_ELSE, "'marine'");
     struct Node* else_body = NULL;
@@ -107,7 +108,7 @@ struct Node*  GetWhile ()
     Require (T_WHILE, "'sail");
     struct Node* val1 = NULL;
     struct Node* val2 = NULL;
-    Require (T_LPAR, "'('");        
+    Require (T_LPAR, "'('");
     val1 = GetC ();
     Require (T_RPAR, "')'");
     val2 = GetBlock ();
@@ -117,7 +118,7 @@ struct Node*  GetWhile ()
 struct Node*  GetPrint   ()
 {
     Require (T_PRINT, "'shout");
-    Require (T_LPAR, "'('");        
+    Require (T_LPAR, "'('");
     struct Node* text = GetE ();
     Require (T_RPAR, "')'");
     Require (T_SEMI, "';'");

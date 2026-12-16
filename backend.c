@@ -9,6 +9,7 @@ int main ()
 
     Upload_Data (&buffer, &Tree_load, "txt/tree.ast");
     Graph_Dump (Tree_load, "dot/ast_load.dot", "png/ast_load.png");
+    Html_Dump ("html/backend_out.html", "../png/ast_load.png", "Backend.c");
 
     Tree_Destroy (Tree_load);
 
