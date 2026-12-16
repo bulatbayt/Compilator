@@ -137,21 +137,17 @@ void skip_space_and_comments (const char* src, int* p)
     }
 }
 
- struct Token Read_NUM (const char* src, int* p)
+struct Token Read_NUM (const char* src, int* p)
 {
-    int val   = 0;
-    int start = *p;
+    errno = 0;
+    int start = *p; 
 
-    while ('0' <= src[*p] && src[*p] <= '9')
-    {
-        int digit = src[*p] - '0';
+    char* end = NULL;
+    double val = strtod(src + *p, &end);
+    if (end == src + *p) Lexer_Error(start, "expected number");
 
-        if (val > (INT_MAX - digit) / 10)
-            Lexer_Error (start, "number is too large");
-
-        val = val * 10 + digit;
-        (*p)++;
-    }
+    *p = end - src;
+    if (errno == ERANGE) Lexer_Error(start, "number is out of range");
 
     struct Token tok = { 0 };
     tok.type  = T_NUM;

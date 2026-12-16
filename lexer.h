@@ -7,6 +7,7 @@
 #include <assert.h>
 #include <limits.h>
 #include <string.h>
+#include <errno.h>
 
 enum TokType
 {
@@ -44,7 +45,7 @@ struct Token
 {
     char name[64];
     int type;
-    int value;   
+    double value;   
     int pos;    
 };
 

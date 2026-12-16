@@ -1,5 +1,5 @@
-#ifndef STACK_V3_H
-#define STACK_V3_H
+#ifndef STACK_H
+#define STACK_H
 
 typedef double stack_elem_t;
 #define STACK_ELEM   "%lg"
