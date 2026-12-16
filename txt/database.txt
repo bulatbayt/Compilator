@@ -1,0 +1,1 @@
+( OP  6 ( OP  6 ( OP  13 ( OP  8 ( NUM 5 ( ) ( ) ) ( NUM 2 ( ) ( ) ) ) ( OP  14 ( OP  6 ( OP  5 ( VAR sail_2 ( ) ( ) ) ( NUM 3 ( ) ( ) ) ) ( OP  5 ( VAR zoro ( ) ( ) ) ( NUM 3 ( ) ( ) ) ) ) ( OP  5 ( VAR luffy ( ) ( ) ) ( NUM 2 ( ) ( ) ) ) ) ) ( OP  5 ( VAR zoro ( ) ( ) ) ( NUM 5 ( ) ( ) ) ) ) ( OP  5 ( VAR sanji ( ) ( ) ) ( NUM 9 ( ) ( ) ) ) ) 

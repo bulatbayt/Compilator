@@ -1,5 +1,5 @@
 #include "tree.h"
-
+#include "utils.h"
 
 
 struct Node*          New_Node                (int type, double val, struct Node* left, struct Node* right)
@@ -155,27 +155,6 @@ void                  Upload_Data             (char** buffer, struct Node** Tree
 
 }
 
-int                   ReadFromFile            (const char* name_file, char** buffer)
-{
-    FILE* data_info = fopen(name_file, "r");
-
-    if (data_info == NULL)
-    {
-        return -1; 
-    }
-
-    int file_dis = fileno(data_info);
-    struct stat stat_file;
-    fstat(file_dis, &stat_file);
-    size_t size_file = stat_file.st_size;
-
-    *buffer = (char*) calloc(size_file + 1, sizeof(char)); 
-    fread(*buffer, sizeof(char), size_file, data_info); 
-    
-    fclose(data_info);
-
-    return (int)size_file;
-}
 
 struct Node*   Load_Tree_From_Buffer   (char** ptr)
 {
@@ -247,23 +226,44 @@ struct Node*   Load_Tree_From_Buffer   (char** ptr)
 
     return NULL;
 }
-/*struct Node*   Tree_Constructor        (struct Node* parrent_tree, elem_t data)
+
+void                  Run_Compare             (struct Node* tree1, struct Node* tree2)
 {
+    int compare = Compare_Tree (tree1, tree2);
+    if ( compare == 0) printf ("Success: Trees are equal\n");
+    else               printf ("Bad: Trees aren't equal\n");
+}
 
-    struct Node* point_tree = (struct Tree_Node_t*) calloc (1, sizeof(struct Node));
-    
-    size_t len = strlen (data);
-    point_tree->data = (char*) calloc (len + 1, sizeof(char)); 
-    strcpy (point_tree->data, data);
-
-    main_tree->last = point_tree;
-    main_tree->number_nodes++;
-
-    return point_tree;
-}*/
-
-void                  SkipSpace               (char **ptr)
+int Compare_Tree (const struct Node* tree1, const struct Node* tree2)
 {
-    while (isspace((unsigned char)**ptr))
-        (*ptr)++;
+    if ( tree1 == NULL && tree2 == NULL) return 0;
+    if ( tree1 == NULL && tree2 != NULL) return 1;
+    if ( tree1 != NULL && tree2 == NULL) return 1;
+
+    if (tree1->type == tree2->type)
+    {
+        if ( tree1->type == NUM && fabs(tree2->val - tree1->val) >= 1e-9) 
+        {
+            return 1;
+        }
+        if ( tree1->type == OP && (tree2->val != tree1->val))
+        {  
+            return 1;
+        }
+        if ( tree1->type == VAR && (strcmp (tree2->name, tree1->name)) != 0)
+        { 
+            return 1;
+        }
+        
+        int left_stick =  Compare_Tree (tree1->left,  tree2->left);
+        int right_stick = Compare_Tree (tree1->right, tree2->right);
+
+        if (left_stick == 0 && right_stick == 0) return 0;
+        else return 1;
+    }
+    else
+    {
+        return 1;
+    }
+   
 }

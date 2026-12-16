@@ -1,8 +1,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "utils.h"
 #include "lexer.h"
 #include "tree.h"
+
 
 static const struct Token* s = NULL;
 static int                 p = 0;
@@ -25,15 +27,17 @@ struct Node*  Seq_Append (struct Node* chain, struct Node* stmt);
 
 void  Require     (int type, const char* expected);
 void  SyntaxError (const char* expected);
-char* Read_File   (const char* filename);
+
+
 
 
 int main (int argc, char* argv[])
 {
-    const char* program   = "pirate (5 != 2) { sail_2 = 3; zoro = 3;} marine { luffy = 2;} sanji = 5;$";
+    char* program_code  = NULL;  /*"pirate (5 != 2) { sail_2 = 3; zoro = 3;} marine { luffy = 2;}$";*/
+    ReadFromFile ("code/code.txt", &program_code );
     char*       file_text = NULL;
 
-    if (argc > 1)
+    /*if (argc > 1)
     {
         file_text = Read_File (argv[1]);
         if (file_text == NULL)
@@ -41,26 +45,28 @@ int main (int argc, char* argv[])
             printf ("Cannot read file '%s'\n", argv[1]);
             return 1;
         }
-        program = file_text;
-    }
+        program_code = file_text;
+    }*/
 
 
-    struct Node* tree1 = NULL;
+    struct Node* tree_load = NULL;
     char* input = NULL; 
-    Upload_Data (&input, &tree1, "txt/database.txt");
+    //Upload_Data (&input, &tree_load, "txt/database.txt");
 
     int count = 0;
-    struct Token* tokens = Lexer_Run (program, &count);
+    struct Token* tokens = Lexer_Run (program_code, &count);
     s = tokens;
     p = 0;
 
     struct Node* tree = GetG ();
+
     Graph_Dump (tree, "dot/ast.dot", "png/ast.png");
-    Graph_Dump (tree1, "dot/ast_1.dot", "png/ast_1.png");
+    //Graph_Dump (tree_load, "dot/ast_1.dot", "png/ast_1.png");
+    //Run_Compare (tree, tree_load);
 
-    FILE* Tree_save = fopen ("txt/Tree_save.ast", "w");
-    assert (Tree_save != NULL);
 
+    FILE* Tree_save = fopen ("txt/tree.ast", "w");
+    if (Tree_save == NULL)  printf ("Error with open %s", "txt/tree.ast");
     Save_Tree (tree, Tree_save);
 
     fclose (Tree_save);
@@ -316,34 +322,4 @@ void SyntaxError (const char* expected)
 {
     printf ("Syntax Error at pos %d: expected %s\n", s[p].pos, expected);
     exit (1);
-}
-
-char* Read_File (const char* filename)
-{
-    FILE* file = fopen (filename, "rb");
-    if (file == NULL)
-        return NULL;
-
-    fseek (file, 0, SEEK_END);
-    long size = ftell (file);
-    fseek (file, 0, SEEK_SET);
-
-    if (size < 0)
-    {
-        fclose (file);
-        return NULL;
-    }
-
-    char* buffer = (char*) calloc ((size_t) size + 1, sizeof (char));
-    if (buffer == NULL)
-    {
-        fclose (file);
-        return NULL;
-    }
-
-    size_t got = fread (buffer, sizeof (char), (size_t) size, file);
-    buffer[got] = '\0';
-
-    fclose (file);
-    return buffer;
 }

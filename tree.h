@@ -6,7 +6,8 @@
 #include <string.h>
 #include <ctype.h>
 #include <assert.h>
-#include <sys/stat.h>
+#include <math.h>
+
 
 struct Node
 {
@@ -51,8 +52,8 @@ void                  Run_Draw                (const struct Node* node, FILE* ou
 struct Node*          New_var                 ( const char* name);
 void                  Save_Tree               (struct Node* node, FILE* file_save);
 struct Node*          Load_Tree_From_Buffer   (char** ptr);
-int                   ReadFromFile            (const char* name_file, char** buffer);
 void                  Upload_Data             (char** buffer, struct Node** Tree_1, const char* database);
-void                  SkipSpace               (char **ptr);
+void                  Run_Compare             (struct Node* tree1, struct Node* tree2);
+int                   Compare_Tree            (const struct Node* tree1, const struct Node* tree2);
 
 #endif
