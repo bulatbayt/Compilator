@@ -2,6 +2,8 @@
 #include "tree.h"
 #include "utils.h"
 
+void Generate_Expr (const struct Node* node, FILE* out);
+
 int main ()
 {
     struct Node* Tree_load = NULL;
@@ -11,7 +13,42 @@ int main ()
     Graph_Dump (Tree_load, "dot/ast_load.dot", "png/ast_load.png");
     Html_Dump ("html/backend_out.html", "../png/ast_load.png", "Backend.c");
 
+    FILE* asm_code = fopen ("code/code.asm", "w");
+    Generate_Expr (Tree_load, asm_code);
     Tree_Destroy (Tree_load);
+    fclose (asm_code);
 
     return 0;
+}
+
+void Generate_Expr (const struct Node* node, FILE* out)
+{
+    if (node == NULL)   return;
+
+    int type = node->type;
+
+    switch (type)
+    {
+        case VAR: 
+        {
+            fprintf(out, "VAR %s\n" , node->name); 
+            break;
+        }
+        case NUM: 
+        {
+            fprintf(out, "PUSH %lg\n" , node->val); 
+            break;
+        }
+        case OP: 
+        {
+            Generate_Expr (node->left, out);
+            Generate_Expr (node->right, out);
+            if (node->val == ADD) fprintf (out, "ADD\n");
+            else if (node->val == SUB) fprintf (out, "SUB\n");
+            else if (node->val == MUL) fprintf (out, "MUL\n");
+            else if (node->val == DIV) fprintf (out, "DIV\n");
+            break;
+        }
+    }
+    
 }

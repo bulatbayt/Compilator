@@ -33,7 +33,7 @@ void  SyntaxError (const char* expected);
 
 int main (int argc, char* argv[])
 {
-    char* program_code  = NULL;  /*"pirate (5 != 2) { sail_2 = 3; zoro = 3;} marine { luffy = 2;}$";*/
+    char* program_code  = NULL;  //"pirate (5 != 2) { sail_2 = 3; zoro = 3;} marine { luffy = 2;}$";
     ReadFromFile ("code/code.txt", &program_code );
     char*       file_text = NULL;
 
@@ -63,7 +63,7 @@ int main (int argc, char* argv[])
     Graph_Dump (tree, "dot/ast.dot", "png/ast.png");
     //Graph_Dump (tree_load, "dot/ast_1.dot", "png/ast_1.png");
     //Run_Compare (tree, tree_load);
-    Html_Dump ("html/fronted_out.html", "../png/ast_load.png", "Fronted.c");
+    Html_Dump ("html/fronted_out.html", "../png/ast.png", "Fronted.c");
 
 
     FILE* Tree_save = fopen ("txt/tree.ast", "w");
@@ -73,7 +73,7 @@ int main (int argc, char* argv[])
     fclose (Tree_save);
     Tree_Destroy (tree);
     free (tokens);
-    free (file_text);
+    //free (file_text);
 
     return 0;
 }

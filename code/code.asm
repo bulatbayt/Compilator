@@ -1,0 +1,15 @@
+PUSH 5
+PUSH 2
+SUB
+VAR sail_2
+PUSH 3
+VAR zoro
+PUSH 3
+VAR luffy
+PUSH 2
+VAR zoro
+PUSH 5
+PUSH 2
+SUB
+VAR sanji
+PUSH 9
