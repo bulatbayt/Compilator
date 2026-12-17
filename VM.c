@@ -14,7 +14,7 @@ struct processor_info
     size_t         labels_amount;
     int            err;
     unsigned char* code; 
-    size_t*        RAM;
+    double*        RAM;
 };
 
 

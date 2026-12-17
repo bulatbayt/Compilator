@@ -1,1 +1,1 @@
-shout (2 + 3); shout (10 - 4); shout (2.5 * (3 + 1));$
+luffy = luffy + 1;$

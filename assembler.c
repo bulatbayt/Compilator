@@ -258,15 +258,15 @@ int Translate_Command (const char* line, FILE* command_write, struct LabelTable*
 
     //printf ("I'm here\n");
 
-    int op = commands[binary_search (op_hash, commands, SIZE_OPCODE)].opcode; // в нашей таблице каждому hash свой порядковый номер
+    int index = binary_search(op_hash, commands, SIZE_OPCODE);
 
-    //printf ("Find op = %d\n", op);
-
-    if (op == -1)
+    if (index == -1)
     {
-        printf ("Unknown command\n");
+        fprintf(stderr, "Unknown command: %s\n", command_name);
         return -1;
     }
+
+    int op = commands[index].opcode;
 
 
     int result = command_table[op](command_write, ip, labels, argument);
@@ -320,32 +320,32 @@ int          Hash_Table_Init (struct Command commands[])
     return 0;
 }
 
-size_t       binary_search   (unsigned int value, struct Command commands[], size_t size_data)
+size_t binary_search(unsigned int value,
+                  struct Command commands[],
+                  size_t size_data)
 {
-    size_t i = (int)((size_data) / 2);
-
     size_t infimum = 0;
     size_t supremum = size_data;
-    
+
     while (infimum < supremum)
     {
+        size_t i = infimum + (supremum - infimum) / 2;
+
         if (commands[i].hash_code < value)
         {
-            infimum = i;
-            i =infimum + (int)((supremum - infimum)/2);
+            infimum = i + 1;
         }
-
-        if (commands[i].hash_code > value)
+        else if (commands[i].hash_code > value)
         {
             supremum = i;
-            i = infimum + (int)((supremum - infimum)/2);
         }
-
-        if (commands[i].hash_code == value)
+        else
         {
-            return i;
+            return (int)i;
         }
     }
+
+    return -1;
 }
 
 //============================================================================
