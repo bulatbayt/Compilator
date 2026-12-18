@@ -17,8 +17,13 @@ enum Opcode
     OP_POPm     = 14,
     OP_PUSHmr   = 15,
     OP_POPmr    = 16,
+    OP_JAE, //>=
+    OP_JB,  //<
+    OP_JBE, //<=
+    OP_JE,  //==
+    OP_JNE, //!=
 };
 
-#define SIZE_OPCODE 17
+#define SIZE_OPCODE 22
 #define SIZE_BUF    256
 #define LABEL_MAX   5

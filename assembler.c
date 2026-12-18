@@ -2,6 +2,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include "Opcode.h"
+#include <stdint.h>
+#include <assert.h>
+
+#define LABEL_SIZE 4
 
 
 struct Command
@@ -13,7 +17,8 @@ struct Command
 
 struct LabelTable
 {
-    int labels[LABEL_MAX]; 
+    int* labels;
+    size_t capacity;
 };
 
 struct Hash_Table
@@ -24,7 +29,7 @@ struct Hash_Table
 //============================================================================
 //===========================Хэширование====================================== 
 //============================================================================
-struct Command commands[] =  // глобальная переменная, скорее всего это плохо, можно сделать ее не глобальной, нужно будет передавать в функции
+struct Command commands[] =  
 {
     {0, "HLT",   OP_HLT    },
     {0, "PUSH",  OP_PUSH   },
@@ -43,12 +48,17 @@ struct Command commands[] =  // глобальная переменная, ск�
     {0, "POPm",  OP_POPm   },
     {0, "PUSHmr", OP_PUSHmr},
     {0, "POPmr",  OP_POPmr },
+    {0, "JAE",   OP_JAE    },
+    {0, "JB",    OP_JB     },
+    {0, "JBE",   OP_JBE    },
+    {0, "JE",    OP_JE     },
+    {0, "JNE",   OP_JNE    },
 };
 
 
 int          Hash_Table_Init (struct Command Commands[]);
 unsigned int Crc32           (const char* s);
-size_t       binary_search   (unsigned int value, struct Command commands[], size_t size_data);
+int          binary_search   (unsigned int value, struct Command commands[], size_t size_data);
 
 //============================================================================
 //============================================================================
@@ -70,10 +80,12 @@ int  Translate_Command (const char* line, FILE* command_write, struct LabelTable
 //============================================================================
 int  Find_Command          (char* command_name); // уже не нужна
 int  ParseRegister         (const char* s);
-void LabelInit             (struct LabelTable* t);
+void LabelInit             (struct LabelTable* t, size_t capacity);
+void LabelResize           (struct LabelTable* t);
 void LabelAdd              (struct LabelTable* t, int label_number, size_t ip);
+void LabelDestroy          (struct LabelTable* t);
 int  LabelFind             (struct LabelTable* t, int label_number);
-int  marker                (const char* line, struct LabelTable* labels, size_t* ip);
+int  marker                (const char* line, struct LabelTable* labels, size_t* ip, int pass);
 int  Compare_struct_Up     (const void* value_1, const void* value_2);
 //============================================================================
 //===========================Командные функции================================
@@ -95,6 +107,14 @@ int  Pushm     (FILE* command_write, size_t* ip, struct LabelTable* labels, char
 int  Popm      (FILE* command_write, size_t* ip, struct LabelTable* labels, char argument[]);
 int  Pushmr    (FILE* command_write, size_t* ip, struct LabelTable* labels, char argument[]);
 int  Popmr     (FILE* command_write, size_t* ip, struct LabelTable* labels, char argument[]);
+int  Jae    (FILE* command_write, size_t* ip, struct LabelTable* labels, char argument[]);
+int  Jb    (FILE* command_write, size_t* ip, struct LabelTable* labels, char argument[]);
+int  Jbe    (FILE* command_write, size_t* ip, struct LabelTable* labels, char argument[]);
+int  Je    (FILE* command_write, size_t* ip, struct LabelTable* labels, char argument[]);
+int  Jne   (FILE* command_write, size_t* ip, struct LabelTable* labels, char argument[]);
+
+static int Write_Jump  (FILE* command_write, size_t* ip, struct LabelTable* labels, char argument[], unsigned char opcode);
+
 
 CommandFunc command_table[] = 
 {
@@ -115,6 +135,11 @@ CommandFunc command_table[] =
     [OP_POPm]   = Popm,
     [OP_PUSHmr] = Pushmr,
     [OP_POPmr]  = Popmr,
+    [OP_JAE]    = Jae,
+    [OP_JB]    = Jb,
+    [OP_JBE]    = Jbe,
+    [OP_JE]    = Je,
+    [OP_JNE]    = Jne,
 };
 
 int main (int argc, char* argv[])
@@ -123,7 +148,12 @@ int main (int argc, char* argv[])
     
     qsort (commands, SIZE_OPCODE, sizeof(struct Command), Compare_struct_Up); 
 
+    struct LabelTable table = {0};
+
+    LabelInit(&table, 8);
+
     ReadCommand ("code/code.asm", "bin/Processor_write.bin");
+
     return 0;
 }
 
@@ -134,7 +164,7 @@ int main (int argc, char* argv[])
 int ReadCommand       (char* file_read, char* file_write)
 {
     struct LabelTable labels = {};
-    LabelInit (&labels);
+    LabelInit (&labels, LABEL_SIZE);
     char* command_buffer = NULL;
 
 
@@ -149,6 +179,8 @@ int ReadCommand       (char* file_read, char* file_write)
         printf ("Review the errors\n");
         return 1;
     }
+
+    LabelDestroy(&labels);
 
     return 0;
 }
@@ -218,6 +250,8 @@ int SecondAssembling  (char* file_read, char* file_write, struct LabelTable* lab
 
     size_t ip = 0;
 
+    int status = 0;
+
     while (fgets (*command_buffer, SIZE_BUF - 1, command_read) != NULL)
     {
         int result = Translate_Command (*command_buffer, command_write,
@@ -225,7 +259,8 @@ int SecondAssembling  (char* file_read, char* file_write, struct LabelTable* lab
 
         if (result == -1)
         {
-            printf ("Error with Assembler (pass 2)\n");
+            printf("Error with Assembler (pass 2)\n");
+            status = 1;
             break;
         }
 
@@ -239,7 +274,7 @@ int SecondAssembling  (char* file_read, char* file_write, struct LabelTable* lab
 
     fclose (command_write);
     fclose (command_read);
-    return 0;
+    return status;
 }
 
 int Translate_Command (const char* line, FILE* command_write, struct LabelTable* labels, int pass, size_t* ip) 
@@ -247,7 +282,7 @@ int Translate_Command (const char* line, FILE* command_write, struct LabelTable*
     char command_name[SIZE_BUF] = {};
     char argument[SIZE_BUF] = {};
 
-    if ( marker (line, labels, ip) == 1)
+    if ( marker (line, labels, ip, pass) == 1)
     {
         return 1;
     }    
@@ -320,9 +355,7 @@ int          Hash_Table_Init (struct Command commands[])
     return 0;
 }
 
-size_t binary_search(unsigned int value,
-                  struct Command commands[],
-                  size_t size_data)
+int binary_search(unsigned int value, struct Command commands[], size_t size_data)
 {
     size_t infimum = 0;
     size_t supremum = size_data;
@@ -347,7 +380,6 @@ size_t binary_search(unsigned int value,
 
     return -1;
 }
-
 //============================================================================
 //===========================Вспомогательные функции==========================
 //============================================================================
@@ -360,37 +392,89 @@ int  ParseRegister     (const char* s)
     return -1;
 }
 
-void LabelInit         (struct LabelTable* t)
+void LabelInit         (struct LabelTable* t, size_t capacity)
 {
-    for (int i = 0; i < LABEL_MAX; i++)
+    t->labels = calloc (capacity, sizeof (int));
+    if ( t->labels == NULL)
+    {
+        printf ("Unsuccesfull init labels\n");
+        exit (EXIT_FAILURE);
+    }
+    t->capacity = capacity;
+    for (int i = 0; i < capacity; i++)
         t->labels[i] = -1;
 }
 
 void LabelAdd          (struct LabelTable* t, int label_number, size_t ip)
 {
-    if (label_number < 0 || label_number >= LABEL_MAX) return;
+    if (label_number < 0) return;
+
+    while (label_number >= t->capacity)
+    {    
+        LabelResize (t);
+    }
+
     t->labels[label_number] = (int)ip;
 }
 
 int  LabelFind         (struct LabelTable* t, int label_number)
 {
-    if (label_number < 0 || label_number >= LABEL_MAX) 
+    if (label_number < 0 || label_number >= t->capacity) 
         return -1;
     return t->labels[label_number];
 }
 
-int  marker            (const char* line, struct LabelTable* labels, size_t* ip)
+void LabelDestroy         (struct LabelTable* t)
 {
-    if (line[0] == ':') 
-    {
-        int label_number = atoi (line + 1);
+    free (t->labels);
+    t->labels = NULL;
+    t->capacity = 0;
+}
 
-        if (label_number >= 0 && label_number < LABEL_MAX)
+void LabelResize         (struct LabelTable* t)
+{
+    
+    size_t old_capacity = t->capacity;
+    size_t new_capacity = old_capacity * 2;
+
+    if (old_capacity == 0 ||
+    old_capacity > SIZE_MAX / 2 / sizeof(int))
+    {
+        fprintf(stderr, "Invalid label table capacity\n");
+        exit(EXIT_FAILURE);
+    }
+
+    int* new_labels = realloc(t->labels, new_capacity * sizeof(int));
+
+    if (new_labels == NULL)
+    {
+        printf ("Unsuccesfull realloc labels\n");
+        exit (EXIT_FAILURE);    
+    }
+
+    for (size_t i = old_capacity; i < new_capacity; i++)
+    {
+        new_labels[i] = -1;
+    }
+
+    t->labels = new_labels;
+    t->capacity = new_capacity;
+}
+
+
+int marker(const char* line, struct LabelTable* labels, size_t* ip, int pass)
+{
+    if (line[0] == ':')
+    {
+        if (pass == 1)
         {
-            labels->labels[label_number] = (int)(*ip);
+            int label_number = atoi(line + 1);
+            LabelAdd(labels, label_number, *ip);
         }
+
         return 1;
     }
+
     return 0;
 }
 
@@ -483,23 +567,9 @@ int Pop    (FILE* command_write, size_t* ip, struct LabelTable* labels, char arg
     return 0;
 }
 
-int  Jmp   (FILE* command_write, size_t* ip, struct LabelTable* labels, char argument[]) 
+int Jmp(FILE* command_write, size_t* ip, struct LabelTable* labels, char argument[])
 {
-    int label_number;
-
-    if (argument[0] == ':')
-        label_number = atoi (argument + 1);
-    else
-        label_number = atoi (argument);
-
-    int label = LabelFind (labels, label_number);
-
-    unsigned char opcode = OP_JMP;
-    fwrite (&opcode, sizeof(unsigned char), 1, command_write);
-    fwrite (&label,  sizeof(int),           1, command_write);
-    
-    *ip += 1 + sizeof(int);
-    return 0;
+    return Write_Jump(command_write, ip,labels, argument, OP_JMP);
 }
 
 int  Mul   (FILE* command_write, size_t* ip, struct LabelTable* labels, char argument[])
@@ -512,21 +582,32 @@ int  Mul   (FILE* command_write, size_t* ip, struct LabelTable* labels, char arg
 
 int  Ja    (FILE* command_write, size_t* ip, struct LabelTable* labels, char argument[])
 {
-    int label_number;
+    return Write_Jump (command_write, ip, labels, argument, OP_JA);
+}
 
-    if (argument[0] == ':')
-        label_number = atoi (argument + 1);
-    else
-        label_number = atoi (argument);
+int  Jae    (FILE* command_write, size_t* ip, struct LabelTable* labels, char argument[])
+{
+    return Write_Jump (command_write, ip, labels, argument, OP_JAE);
+}
 
-    int label = LabelFind (labels, label_number);
+int  Jb    (FILE* command_write, size_t* ip, struct LabelTable* labels, char argument[])
+{
+    return Write_Jump (command_write, ip, labels, argument, OP_JB);
+}
 
-    unsigned char opcode = OP_JA;
-    fwrite (&opcode, sizeof(unsigned char), 1, command_write);
-    fwrite (&label,  sizeof(int),           1, command_write);
-    
-    *ip += 1 + sizeof(int);
-    return 0;
+int  Jbe    (FILE* command_write, size_t* ip, struct LabelTable* labels, char argument[])
+{
+    return Write_Jump (command_write, ip, labels, argument, OP_JBE);
+}
+
+int  Je    (FILE* command_write, size_t* ip, struct LabelTable* labels, char argument[])
+{
+    return Write_Jump (command_write, ip, labels, argument, OP_JE);
+}
+
+int  Jne   (FILE* command_write, size_t* ip, struct LabelTable* labels, char argument[])
+{
+    return Write_Jump (command_write, ip, labels, argument, OP_JNE);
 }
 
 int Pushr  (FILE* command_write, size_t* ip, struct LabelTable* labels, char argument[])
@@ -688,5 +769,28 @@ int Popmr  (FILE* command_write, size_t* ip, struct LabelTable* labels, char arg
     fwrite (&reg,    sizeof(int),           1, command_write);
     
     *ip += 1 + sizeof(int);
+    return 0;
+}
+
+static int Write_Jump(FILE* command_write,
+                      size_t* ip,
+                      struct LabelTable* labels,
+                      char argument[],
+                      unsigned char opcode)
+{
+    int label_number;
+
+    if (argument[0] == ':')
+        label_number = atoi(argument + 1);
+    else
+        label_number = atoi(argument);
+
+    int label = LabelFind(labels, label_number);
+
+    fwrite(&opcode, sizeof(unsigned char), 1, command_write);
+    fwrite(&label, sizeof(int), 1, command_write);
+
+    *ip += 1 + sizeof(int);
+
     return 0;
 }

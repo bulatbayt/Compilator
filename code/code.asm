@@ -1,0 +1,15 @@
+PUSH 0
+POPm [0]
+:0
+PUSHm [0]
+PUSH 100000
+JAE :1
+PUSHm [0]
+PUSH 1
+ADD
+POPm [0]
+JMP :0
+:1
+PUSHm [0]
+OUT
+HLT

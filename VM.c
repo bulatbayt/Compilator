@@ -76,6 +76,16 @@ int Popmr      (struct stack_t* stk, struct processor_info* prc1);
 
 int Hlt        (struct stack_t* stk, struct processor_info* prc1);
 
+int Jump_Jae   (struct stack_t* stk, struct processor_info* prc1);
+int Jump_Jb    (struct stack_t* stk, struct processor_info* prc1);
+int Jump_Jbe   (struct stack_t* stk, struct processor_info* prc1);
+int Jump_Je    (struct stack_t* stk, struct processor_info* prc1);
+int Jump_Jne   (struct stack_t* stk, struct processor_info* prc1);
+
+static int Jump_Conditional(struct stack_t* stk,
+                            struct processor_info* prc1,
+                            int opcode);
+
 //=====================================================================================================================//
 
 command_func command_list[] =
@@ -97,6 +107,11 @@ command_func command_list[] =
     [OP_POPm]   = Popm,
     [OP_PUSHmr]   = Pushmr,
     [OP_POPmr]   = Popmr,
+    [OP_JAE]    = Jump_Jae,
+    [OP_JB]    = Jump_Jb,
+    [OP_JBE]    = Jump_Jbe,
+    [OP_JE]    = Jump_Je,
+    [OP_JNE]    = Jump_Jne,
 };
 
 
@@ -475,26 +490,121 @@ int  Jump      (struct stack_t* stk, struct processor_info* prc1)
 
 int Jump_Above (struct stack_t* stk, struct processor_info* prc1)
 {
+    return Jump_Conditional(stk, prc1, OP_JA);
+}
+
+int Jump_Jae (struct stack_t* stk, struct processor_info* prc1)
+{
+    return Jump_Conditional(stk, prc1, OP_JAE);
+}
+
+
+int Jump_Jb (struct stack_t* stk, struct processor_info* prc1)
+{
+    return Jump_Conditional(stk, prc1, OP_JB);
+}
+
+
+int Jump_Jbe (struct stack_t* stk, struct processor_info* prc1)
+{
+    return Jump_Conditional(stk, prc1, OP_JBE);
+}
+
+
+int Jump_Je (struct stack_t* stk, struct processor_info* prc1)
+{
+    return Jump_Conditional(stk, prc1, OP_JE);
+}
+
+
+int Jump_Jne (struct stack_t* stk, struct processor_info* prc1)
+{
+    return Jump_Conditional(stk, prc1, OP_JNE);
+}
+
+
+static int Jump_Conditional(struct stack_t* stk,
+                            struct processor_info* prc1,
+                            int opcode)
+{
     int aim;
+
+    if (prc1->ip > prc1->code_size ||
+    prc1->code_size - prc1->ip < sizeof(int))
+    {
+        fprintf(stderr, "Cannot read jump address\n");
+        return -1;
+    }
+
     memcpy (&aim, &prc1->code[prc1->ip], sizeof (int));
     prc1->ip += sizeof (int);
 
     if (aim < 0 || (size_t)aim >= prc1->code_size)
     {
-        printf ("JA fail: bad address %d\n", aim);
+        printf ("JumpFunc fail: bad address %d\n", aim);
         return -1;
     }
 
-    stack_elem_t a = StackPop (stk, &prc1->err);
     stack_elem_t b = StackPop (stk, &prc1->err);
     if (prc1->err != STACK_OK)
     {
-        printf ("JA: stack underflow\n");
+        printf ("Jumpfunc: stack underflow\n");
         return -1;
     }
 
-    if (a > b) prc1->ip = (size_t)aim;
+    stack_elem_t a = StackPop (stk, &prc1->err);   
 
+    if (prc1->err != STACK_OK)
+    {
+        printf ("JumpFunc: stack underflow\n");
+        return -1;
+    }
+
+    switch (opcode)
+    {
+        case OP_JA:
+        {
+            if (a > b) prc1->ip = (size_t)aim;
+            break;
+        }
+
+        case OP_JAE:
+        {
+            if (a >= b) prc1->ip = (size_t)aim;
+            break;
+        }
+
+        case OP_JB:
+        {
+            if (a < b) prc1->ip = (size_t)aim;
+            break;
+        }
+
+        case OP_JBE:
+        {
+            if (a <= b) prc1->ip = (size_t)aim;
+            break;
+        }
+
+        case OP_JE:
+        {
+            if (a == b) prc1->ip = (size_t)aim;
+            break;
+        }
+
+        case OP_JNE:
+        {
+            if (a != b) prc1->ip = (size_t)aim;
+            break;
+        }
+
+        default: 
+        {    
+            printf ("JumpFunc fail: bad address %d\n", aim);
+            return -1;
+        }
+    }
+    
     return 0;
 }
 
