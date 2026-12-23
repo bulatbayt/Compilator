@@ -15,6 +15,8 @@ struct processor_info
     int            err;
     unsigned char* code; 
     double*        RAM;
+
+    struct stack_t* call_stack;
 };
 
 
@@ -117,18 +119,19 @@ command_func command_list[] =
 
 int main (int argc, char* argv[]) 
 {
-    struct stack_t stk1 = {};
-    struct processor_info prc1 = {};
-    struct stack_t stk2 = {};
+    struct stack_t stk1 = {0};
+    struct stack_t stk2 = {0};
+    struct processor_info prc1 = {0};
 
+    Label_Init(&prc1);
+    Ram_Init(&prc1, 100);
 
-    Label_Init (&prc1);
-    Ram_Init   (&prc1, 100);
-    STACK_INIT (&stk1, 2, &prc1.err);
-    STACK_INIT (&stk2, 2, &prc1.err); 
-    
+    STACK_INIT(&stk1, 2, &prc1.err);
+    STACK_INIT(&stk2, 2, &prc1.err);
 
-    realise_comand (&stk1, "bin/Processor_write.bin", &prc1);
+    prc1.call_stack = &stk2;
+
+    realise_comand(&stk1, "bin/Processor_write.bin", &prc1);
 
     StackDestroy (&stk1, &prc1.err);
     StackDestroy (&stk2, &prc1.err);
@@ -467,8 +470,7 @@ int Out        (struct stack_t* stk, struct processor_info* prc1)
         printf ("OUT: stack is empty\n");
         return -1;
     }
-    printf ("OP_OUT: ");
-    printf (STACK_ELEM"\n", out_elem);
+    printf (STACK_ELEM" ", out_elem);
     prc1->err = STACK_OK;
     return 0;
 }
@@ -608,29 +610,55 @@ static int Jump_Conditional(struct stack_t* stk,
     return 0;
 }
 
-int Call       (struct stack_t* stk, struct processor_info* prc1)
+int Call(struct stack_t* stk, struct processor_info* prc1)
 {
-    int aim;
-    memcpy (&aim, &prc1->code[prc1->ip], sizeof (int));
-    prc1->ip += sizeof (int);
-    
+    stk;
+
+    int aim = 0;
+
+    if (prc1->ip > prc1->code_size ||
+        prc1->code_size - prc1->ip < sizeof(int))
+        return -1;
+
+    memcpy(&aim, &prc1->code[prc1->ip], sizeof(int));
+    prc1->ip += sizeof(int);
+
     if (aim < 0 || (size_t)aim >= prc1->code_size)
     {
-        printf ("Call fail: bad address %d\n", aim);
+        fprintf(stderr, "CALL fail: bad address %d\n", aim);
         return -1;
     }
 
-    stack_elem_t push_value = (stack_elem_t)(prc1->ip);  
+    StackPush(prc1->call_stack, (stack_elem_t)prc1->ip, &prc1->err);
 
-    StackPush (stk, push_value, &prc1->err);
+    if (prc1->err != STACK_OK)
+        return -1;
 
     prc1->ip = (size_t)aim;
+
     return 0;
 }
 
-int Ret        (struct stack_t* stk, struct processor_info* prc1)
+int Ret(struct stack_t* stk, struct processor_info* prc1)
 {
-    prc1->ip = (size_t)StackPop (stk, &prc1->err);
+    (void)stk;
+
+    stack_elem_t address = StackPop(prc1->call_stack, &prc1->err);
+
+    if (prc1->err != STACK_OK)
+    {
+        fprintf(stderr, "RET fail: call stack underflow\n");
+        return -1;
+    }
+
+    if (!(address >= 0 && address < prc1->code_size))
+    {
+        fprintf(stderr, "RET fail: bad return address\n");
+        return -1;
+    }
+
+    prc1->ip = (size_t)address;
+
     return 0;
 }
 
@@ -685,6 +713,6 @@ int Hlt        (struct stack_t* stk, struct processor_info* prc1)
     printf     (BLUE"\n\n===============================Processor finish work===============================\n"RESET_COLOR);
     printf     ("HLT at IP=%zu\n", prc1->ip);
     printf     (BLUE    "===================================================================================\n"RESET_COLOR);
-    return 0;
+    return -2;
 }
 

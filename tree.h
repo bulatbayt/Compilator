@@ -36,6 +36,10 @@ enum OpCode
     ELSE,
     WHILE,
     PRINT,
+    FUNC,
+    RETURN,
+    COMMA,
+    CALL
 };
 
 enum NodeType
@@ -62,5 +66,7 @@ int                   Upload_Data             (char** buffer, struct Node** Tree
 
 void                  Run_Compare             (struct Node* tree1, struct Node* tree2);
 int                   Compare_Tree            (const struct Node* tree1, const struct Node* tree2);
+
+struct Node* New_Named_Op (int op, const char* name, struct Node* left, struct Node* right);
 
 #endif

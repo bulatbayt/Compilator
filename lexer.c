@@ -1,8 +1,4 @@
-#include <stdio.h>
-#include <stdlib.h>
-#include <ctype.h>
-#include <assert.h>
-#include <limits.h>
+
 
 #include "lexer.h"
 
@@ -51,6 +47,7 @@ struct Token* Lexer_Run (const char* src, int* count)
             case ')': type = T_RPAR;   break;
             case '$': type = T_END;    end = 1; break;
             case ';': type = T_SEMI;   break;
+            case ',': type = T_COMMA;   break;
             case '{': type = T_LBRACE; break;
             case '}': type = T_RBRACE; break;
             case '=': 
@@ -205,9 +202,12 @@ struct Token Read_ID (const char* src, int* p)
     tok.name[len] = '\0';
 
     if (strcmp(tok.name, "pirate") == 0) tok.type = T_IF;
-    if (strcmp(tok.name, "marine") == 0) tok.type = T_ELSE;
-    if (strcmp(tok.name, "sail")   == 0) tok.type = T_WHILE;
-    if (strcmp(tok.name, "shout") == 0)  tok.type = T_PRINT;
+    else if (strcmp(tok.name, "marine") == 0) tok.type = T_ELSE;
+    else if (strcmp(tok.name, "sail")   == 0) tok.type = T_WHILE;
+    else if (strcmp(tok.name, "shout") == 0)  tok.type = T_PRINT;
+    else if (strcmp(tok.name, "crew") == 0)  tok.type = T_FUNC;
+    else if (strcmp(tok.name, "treasure") == 0)  tok.type = T_RETURN;
+
 
     return tok;
 }

@@ -8,6 +8,7 @@
 #include <limits.h>
 #include <string.h>
 #include <errno.h>
+#include <limits.h>
 
 enum TokType
 {
@@ -38,7 +39,11 @@ enum TokType
     T_WHILE,     // sail
     T_PRINT,     // shout
 
-    T_END        // $ - конец программы
+    T_END,        // $ - конец программы]
+
+    T_FUNC,
+    T_RETURN,
+    T_COMMA,
 };
 
 struct Token

@@ -1,254 +1,456 @@
 #include <stdio.h>
+#include <stdlib.h>
+#include <limits.h>
+
 #include "tree.h"
 #include "utils.h"
 #include "name_table.h"
+#include "func_table.h"
 
-void Generate_Expr (const struct Node* node, FILE* out, struct NameTable* table);
-void Generate_Stmt (const struct Node* node, FILE* out, struct NameTable* table, int* label_counter);
-void Run_write     (struct Node* Tree_load, const char* file_name, struct NameTable* table);
-void Generate_Condition (const struct Node* node, FILE* out, struct NameTable* table, int label_false);
-int Generate_Label (int* label_counter);
-
-
-int main ()
+struct BackendContext
 {
-    struct Node* Tree_load = NULL;
+    FILE*            out;
+    struct NameTable vars;
+    struct FuncTable funcs;
+    struct NameTable params;
+    const char*      current_func;
+    int              label_counter;
+};
+
+static void                    Fail                (const char* message, const char* name);
+static int                     Generate_Label      (struct BackendContext* ctx);
+static size_t                  Count_Params        (const struct Node* node);
+static void                    Collect_Functions   (const struct Node* node, struct BackendContext* ctx);
+static const struct Function*  Lookup              (const struct Node* node, const struct BackendContext* ctx);
+static void                    Validate_Calls      (const struct Node* node, const struct BackendContext* ctx);
+static int                     Variable_Address    (struct BackendContext* ctx, const char* name, int create);
+static void                    Generate_Args       (const struct Node* node, struct BackendContext* ctx);
+static void                    Generate_Params     (const struct Node* node, struct BackendContext* ctx);
+static void                    Generate_Expr       (const struct Node* node, struct BackendContext* ctx);
+static void                    Generate_Condition  (const struct Node* node, struct BackendContext* ctx, int label_false);
+static void                    Generate_Stmt       (const struct Node* node, struct BackendContext* ctx);
+static void                    Generate_Functions  (const struct Node* node, struct BackendContext* ctx);
+static void                    Run_write           (const struct Node* tree, const char* file_name);
+
+
+int main (void)
+{
+    struct Node* tree = NULL;
     char* buffer = NULL;
-    struct NameTable table = { };
 
+    if (Upload_Data (&buffer, &tree, "txt/tree.ast") != 0)
+        Fail ("Cannot load AST", "txt/tree.ast");
 
-    Upload_Data (&buffer, &Tree_load, "txt/tree.ast");
-    Graph_Dump (Tree_load, "dot/ast_load.dot", "png/ast_load.png");
+    Graph_Dump (tree, "dot/ast_load.dot", "png/ast_load.png");
     Html_Dump ("html/backend_out.html", "../png/ast_load.png", "Backend.c");
 
+    Run_write (tree, "code/code.asm");
 
-    if (NameTable_Ctor(&table, START_SIZE) != 0)
-    {
-        fprintf(stderr, "NameTable initialization failed\n");
-        Tree_Destroy(Tree_load);
-        return EXIT_FAILURE;
-    }
-    Run_write (Tree_load, "code/code.asm", &table);
-
-    //assert (table != NULL);
-    NameTable_Dtor(&table);
-    Tree_Destroy  (Tree_load);
-    return 0;
+    Tree_Destroy (tree);
+    return EXIT_SUCCESS;
 }
 
-void Run_write     (struct Node* Tree_load, const char* file_name,  struct NameTable* table)
+
+
+static void                    Fail                (const char* message, const char* name)
 {
-    FILE* asm_code = fopen (file_name, "w");
-    if ( asm_code == NULL)
+    fprintf (stderr, "%s%s%s\n", message, name ? ": " : "", name ? name : "");
+    exit (EXIT_FAILURE);
+}
+
+static int                     Generate_Label      (struct BackendContext* ctx)
+{
+    if (ctx->label_counter == INT_MAX)
+        Fail ("Too many labels", NULL);
+
+    return ctx->label_counter++;
+}
+
+static size_t                  Count_Params        (const struct Node* node)
+{
+    size_t count = 0;
+
+    for (; node; node = node->right)
     {
-        printf ("Error with open file\n");
+        if (node->type != OP || node->val != COMMA || !node->left)
+            Fail ("Invalid parameter list", NULL);
+        count++;
+    }
+    return count;
+}
+
+static void                    Collect_Functions   (const struct Node* node, struct BackendContext* ctx)
+{
+    if (!node || node->type != OP)
         return;
-    }
 
-
-    int label_counter = 0;
-    Generate_Stmt (Tree_load, asm_code, table, &label_counter);
-    fprintf       (asm_code, "HLT\n");
-    fclose        (asm_code);
-}
-
-void Generate_Expr (const struct Node* node, FILE* out, struct NameTable* table)// Дополнить switch case
-{
-    if (node == NULL)   return;
-
-    int type = node->type;
-
-    switch (type)
+    if (node->val == SEQ)
     {
-        case VAR: 
-        {
-            int address = NameTable_Find (table, node->name);
-            if (address == -1) 
-            {    
-                fprintf(stderr, "Undefined variable: %s\n", node->name);
-                exit(EXIT_FAILURE);
-            }
+        Collect_Functions (node->left, ctx);
+        Collect_Functions (node->right, ctx);
+    }
+    else if (node->val == FUNC)
+    {
+        int result = FuncTable_Insert (&ctx->funcs, node->name, Generate_Label (ctx),
+                                      Count_Params (node->left));
 
-            fprintf(out, "PUSHm [%d]\n" , address); 
-            break;
-        }
-        case NUM: 
-        {
-            fprintf(out, "PUSH %.17g\n" , node->val); 
-            break;
-        }
-        case OP: 
-        {
-            
-            if (node->val == ADD)
-            {
-                Generate_Expr (node->left, out, table);
-                Generate_Expr (node->right, out, table);
-                fprintf (out, "ADD\n");
-            }
-            else if (node->val == SUB)  
-            {
-                Generate_Expr (node->left, out, table);
-                Generate_Expr (node->right, out, table);
-                fprintf (out, "SUB\n");
-            }
-            else if (node->val == MUL)   
-            {
-                Generate_Expr (node->left, out, table);
-                Generate_Expr (node->right, out, table);
-                fprintf (out, "MUL\n");
-            }
-            else if (node->val == DIV)   
-            {
-                Generate_Expr (node->left, out, table);
-                Generate_Expr (node->right, out, table);
-                fprintf (out, "DIV\n");
-            }
-           
-            break;
-        }
+        if (result == FUNC_TABLE_DUPLICATE)
+            Fail ("Duplicate function", node->name);
 
-        default:
-        {
-            printf ("Error, uncorrectly expression");
-            exit(EXIT_FAILURE);    
-        }
+        if (result != FUNC_TABLE_OK)
+            Fail ("Cannot register function", node->name);
     }
 }
 
-void Generate_Stmt (const struct Node* node, FILE* out, struct NameTable* table, int* label_counter)
+static const struct Function*  Lookup              (const struct Node* node, const struct BackendContext* ctx)
+{
+    const struct Function* func = FuncTable_Find (&ctx->funcs, node->name);
+
+    if (!func)
+        Fail ("Unknown function", node->name);
+
+    return func;
+}
+
+static void                    Validate_Calls      (const struct Node* node, const struct BackendContext* ctx)
+{
+    if (!node)
+        return;
+
+    if (node->type == OP && node->val == CALL)
+    {
+        const struct Function* func = Lookup (node, ctx);
+
+        size_t count = Count_Params (node->left);
+
+        if (count != func->param_count)
+        {
+            fprintf (stderr, "Function '%s' expects %zu arguments, got %zu\n",
+                    node->name, func->param_count, count);
+            exit (EXIT_FAILURE);
+        }
+    }
+
+    Validate_Calls (node->left, ctx);
+    Validate_Calls (node->right, ctx);
+}
+
+static int                     Variable_Address    (struct BackendContext* ctx, const char* name, int create)
+{
+    char key[128] = {0};
+
+    if (ctx->current_func && NameTable_Find (&ctx->params, name) >= 0)
+    {
+        int len = snprintf (key, sizeof (key), "%s:%s", ctx->current_func, name);
+
+        if (len < 0 || (size_t)len >= sizeof (key))
+            Fail ("Parameter name too long", name);
+
+        name = key;
+    }
+
+    if (create)
+        return NameTable_Insert (&ctx->vars, name);
+
+    return NameTable_Find (&ctx->vars, name);
+}
+
+static void                    Generate_Args       (const struct Node* node, struct BackendContext* ctx)
+{
+    while (node != NULL)
+    {
+        if (node->type != OP || node->val != COMMA || node->left == NULL)
+            Fail ("Invalid argument list", NULL);
+
+        Generate_Expr (node->left, ctx);
+
+        node = node->right;
+    }
+}
+
+static void                    Generate_Params     (const struct Node* node, struct BackendContext* ctx)
 {
     if (node == NULL)
         return;
 
-    if (node->type != OP)
-    {
-        printf ("Error, expected instruction");
-        exit(EXIT_FAILURE);
-    }
+    if (node->type != OP || node->val != COMMA || !node->left ||
+        node->left->type != VAR || !node->left->name)
+        Fail ("Invalid parameter list", ctx->current_func);
 
-    if (node->val == ASSIGN)
-    {
-        Generate_Expr(node->right, out, table);
+    const char* name = node->left->name;
 
-        int address = NameTable_Insert(table, node->left->name);
+    if (NameTable_Find (&ctx->params, name) >= 0)
+        Fail ("Duplicate parameter", name);
 
-        if (address == -1)
-            exit(EXIT_FAILURE);
+    if (NameTable_Insert (&ctx->params, name) < 0)
+        Fail ("Cannot register parameter", name);
 
-        fprintf(out, "POPm [%d]\n", address);
-    }
+    int addr = Variable_Address (ctx, name, 1);
 
-    else if (node->val == SEQ)
-    {
-        Generate_Stmt(node->left, out, table, label_counter);
-        Generate_Stmt(node->right, out, table, label_counter);
-    }
-    else if (node->val == PRINT)
-    {
-        Generate_Expr (node->left, out, table);
-        fprintf (out, "OUT\n");
-    }
+    if (addr < 0)
+        Fail ("Cannot allocate parameter", name);
 
-   else if (node->val == IF)
-    {
-        int label_false = Generate_Label(label_counter);
+    Generate_Params (node->right, ctx);
 
-        if (node->right != NULL && node->right->val == ELSE)
-        {
-            int label_end = Generate_Label(label_counter);
-
-            Generate_Condition(node->left, out, table, label_false);
-
-            Generate_Stmt(node->right->left, out, table, label_counter);
-
-            fprintf(out, "JMP :%d\n", label_end);
-
-            fprintf(out, ":%d\n", label_false);
-
-            Generate_Stmt(node->right->right, out, table, label_counter);
-
-            fprintf(out, ":%d\n", label_end);
-        }
-        else
-        {
-            Generate_Condition(node->left, out, table, label_false);
-
-            Generate_Stmt(node->right, out, table, label_counter);
-
-            fprintf(out, ":%d\n", label_false);
-        }
-
-    }
-
-    else if (node->val == WHILE)
-    {
-        int label_start = Generate_Label(label_counter);
-
-        int label_end   = Generate_Label(label_counter);
-
-        fprintf(out, ":%d\n", label_start);
-
-        Generate_Condition(node->left, out, table, label_end);
-
-        Generate_Stmt(node->right, out, table, label_counter);
-        
-        fprintf(out, "JMP :%d\n", label_start);
-
-        fprintf(out, ":%d\n", label_end);
-    }
-
-    else
-    {
-        printf ("Error, uncorrectly instruction");
-        exit(EXIT_FAILURE);
-    }
+    fprintf (ctx->out, "POPm [%d]\n", addr);
 }
 
-void Generate_Condition (const struct Node* node, FILE* out, struct NameTable* table, int label_false)
+static void                    Generate_Expr       (const struct Node* node, struct BackendContext* ctx)
 {
-    if (node == NULL || node->type != OP || node->left == NULL || node->right == NULL)
+    if (!node)
+        Fail ("Missing expression", NULL);
+
+    if (node->type == NUM)
     {
-        printf ("Error in Generate condition\n");
-        exit (EXIT_FAILURE);
+        fprintf (ctx->out, "PUSH %.17g\n", node->val);
+
+        return;
     }
 
-    Generate_Expr (node->left, out, table);
-    Generate_Expr (node->right, out, table);
-    
+    if (node->type == VAR)
+    {
+        int addr = Variable_Address (ctx, node->name, 0);
+
+        if (addr < 0)
+            Fail ("Undefined variable", node->name);
+
+        fprintf (ctx->out, "PUSHm [%d]\n", addr);
+
+        return;
+    }
+
+    if (node->type != OP)
+        Fail ("Invalid expression", NULL);
+
+    const char* instruction = NULL;
+
     switch ((int)node->val)
     {
-        case GT:
-            fprintf(out, "JBE :%d\n", label_false);
-            break;
-
-        case LT:
-            fprintf(out, "JAE :%d\n", label_false);
-            break;
-
-        case LE:
-            fprintf(out, "JA :%d\n", label_false);
-            break;
-
-        case GE:
-            fprintf(out, "JB :%d\n", label_false);
-            break;
-
-        case EQ:
-            fprintf(out, "JNE :%d\n", label_false);
-            break;
-
-        case NEQ:
-            fprintf(out, "JE :%d\n", label_false);
-            break;
-
+        case ADD: instruction = "ADD"; break;
+        case SUB: instruction = "SUB"; break;
+        case MUL: instruction = "MUL"; break;
+        case DIV: instruction = "DIV"; break;
+        case CALL:
+            Fail ("Calls in expressions require return values", node->name);
+            return;
         default:
-            printf ("Uknown opperation in Generate Conditions\n");
-            exit (EXIT_FAILURE);
+            Fail ("Unknown expression", NULL);
+            return;
+    }
+
+    Generate_Expr (node->left, ctx);
+    Generate_Expr (node->right, ctx);
+
+    fprintf (ctx->out, "%s\n", instruction);
+}
+
+static void                    Generate_Condition  (const struct Node* node, struct BackendContext* ctx, int label_false)
+{
+    if (!node || node->type != OP)
+        Fail ("Expected comparison", NULL);
+
+    const char* jump = NULL;
+
+    switch ((int)node->val)
+    {
+        case GT:  jump = "JBE"; break;
+        case LT:  jump = "JAE"; break;
+        case GE:  jump = "JB";  break;
+        case LE:  jump = "JA";  break;
+        case EQ:  jump = "JNE"; break;
+        case NEQ: jump = "JE";  break;
+        default:
+            Fail ("Expected comparison", NULL);
+            return;
+    }
+
+    Generate_Expr (node->left, ctx);
+    Generate_Expr (node->right, ctx);
+
+    fprintf (ctx->out, "%s :%d\n", jump, label_false);
+}
+
+static void                    Generate_Stmt       (const struct Node* node, struct BackendContext* ctx)
+{
+    if (!node)
+        return;
+
+    if (node->type != OP)
+        Fail ("Expected instruction", NULL);
+
+    switch ((int)node->val)
+    {
+        case FUNC:
+            return;
+
+        case SEQ:
+            Generate_Stmt (node->left, ctx);
+
+            Generate_Stmt (node->right, ctx);
+
+            return;
+
+        case ASSIGN:
+        {
+            if (!node->left || node->left->type != VAR)
+                Fail ("Expected variable", NULL);
+            Generate_Expr (node->right, ctx);
+
+            int addr = Variable_Address (ctx, node->left->name, 1);
+
+            if (addr < 0)
+                Fail ("Cannot register variable", node->left->name);
+
+            fprintf (ctx->out, "POPm [%d]\n", addr);
+
+            return;
+        }
+
+        case PRINT:
+            Generate_Expr (node->left, ctx);
+
+            fprintf (ctx->out, "OUT\n");
+
+            return;
+
+        case CALL:
+        {
+            const struct Function* func = Lookup (node, ctx);
+
+            Generate_Args (node->left, ctx);
+
+            fprintf (ctx->out, "CALL :%d\n", func->label);
+
+            return;
+        }
+
+        case IF:
+        {
+            int label_false = Generate_Label (ctx);
+
+            const struct Node* body = node->right;
+            Generate_Condition (node->left, ctx, label_false);
+
+            if (body && body->type == OP && body->val == ELSE)
+            {
+                int end = Generate_Label (ctx);
+                Generate_Stmt (body->left, ctx);
+
+                fprintf (ctx->out, "JMP :%d\n:%d\n", end, label_false);
+
+                Generate_Stmt (body->right, ctx);
+
+                fprintf (ctx->out, ":%d\n", end);
+            }
+            else
+            {
+                Generate_Stmt (body, ctx);
+
+                fprintf (ctx->out, ":%d\n", label_false);
+            }
+            return;
+        }
+
+        case WHILE:
+        {
+            int start = Generate_Label (ctx);
+            int end = Generate_Label (ctx);
+            fprintf (ctx->out, ":%d\n", start);
+            Generate_Condition (node->left, ctx, end);
+
+            Generate_Stmt (node->right, ctx);
+
+            fprintf (ctx->out, "JMP :%d\n:%d\n", start, end);
+
+            return;
+        }
+
+        case RETURN:
+            Fail ("treasure is not supported yet", NULL);
+
+            return;
+        default:
+            Fail ("Unknown instruction", NULL);
     }
 }
 
-int Generate_Label (int* label_counter)
+static void                    Generate_Functions  (const struct Node* node, struct BackendContext* ctx)
 {
-    return (*label_counter)++;
+    if (!node || node->type != OP)
+        return;
+
+    if (node->val == SEQ)
+    {
+        Generate_Functions (node->left, ctx);
+
+        Generate_Functions (node->right, ctx);
+    }
+    else if (node->val == FUNC)
+    {
+        const struct Function* func = Lookup (node, ctx);
+
+        if (NameTable_Ctor (&ctx->params, START_SIZE) != 0)
+            Fail ("Cannot initialize parameters", node->name);
+
+        ctx->current_func = node->name;
+
+        fprintf (ctx->out, ":%d\n", func->label);
+
+        Generate_Params (node->left, ctx);
+        Generate_Stmt (node->right, ctx);
+
+        fprintf (ctx->out, "RET\n");
+
+        NameTable_Dtor (&ctx->params);
+        ctx->params = (struct NameTable){0};
+        ctx->current_func = NULL;
+    }
 }
+
+static void                    Run_write           (const struct Node* tree, const char* file_name)
+{
+    struct BackendContext ctx = {0};
+
+    if (NameTable_Ctor (&ctx.vars, START_SIZE) != 0)
+        Fail ("NameTable initialization failed", NULL);
+
+    if (FuncTable_Ctor (&ctx.funcs, 8) != FUNC_TABLE_OK)
+        Fail ("FuncTable initialization failed", NULL);
+
+    Collect_Functions (tree, &ctx);
+    Validate_Calls (tree, &ctx);
+    puts ("Function validation successful");
+
+    ctx.out = tmpfile ();
+
+    if (!ctx.out)
+        Fail ("Cannot create temporary file", NULL);
+
+    Generate_Stmt (tree, &ctx);
+
+    fprintf (ctx.out, "HLT\n");
+
+    Generate_Functions (tree, &ctx);
+
+    if (ferror (ctx.out) || fflush (ctx.out) || fseek (ctx.out, 0, SEEK_SET))
+        Fail ("Cannot read generated assembly", NULL);
+
+    FILE* target = fopen (file_name, "w");
+
+    if (!target)
+        Fail ("Cannot open output", file_name);
+
+    int c;
+
+    while ((c = fgetc (ctx.out)) != EOF)
+        if (fputc (c, target) == EOF)
+            Fail ("Write failed", file_name);
+
+    if (fclose (target) || ferror (ctx.out))
+        Fail ("Assembly output failed", file_name);
+    fclose (ctx.out);
+
+    FuncTable_Dtor (&ctx.funcs);
+    NameTable_Dtor (&ctx.vars);
+}
+

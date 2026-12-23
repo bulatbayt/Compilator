@@ -27,15 +27,16 @@ struct Node*         New_var ( const char* name)
     return node;
 }
 
-void                  Tree_Destroy            (struct Node* node)
+void Tree_Destroy(struct Node* node)
 {
     if (node == NULL)
         return;
 
-    Tree_Destroy (node->left);
-    Tree_Destroy (node->right);
+    Tree_Destroy(node->left);
+    Tree_Destroy(node->right);
+
     free(node->name);
-    free (node);
+    free(node);
 }
 
 void Html_Dump (const char* html_file, const char* img1,const char* program_name)
@@ -113,6 +114,7 @@ void                  Run_Draw                (const struct Node* node, FILE* ou
     }
     else if (node->type == OP)
     {
+        char buffer[128];
         const char* op_name = " ";
         const char* color   = "#FFB6C1";
         switch ((int)node->val)
@@ -133,6 +135,23 @@ void                  Run_Draw                (const struct Node* node, FILE* ou
             case ELSE: op_name  = "ELSE ";       color = "#e11496"; break;
             case WHILE: op_name = "WHILE ";      color = "#5b5be4"; break;
             case PRINT: op_name = "PRINT ";      color = "#ca7900"; break;
+            case RETURN: op_name = "RETURN";      color = "#ca7900"; break;
+            case FUNC:
+            {
+                snprintf(buffer, sizeof(buffer), "FUNC (%s)", node->name);
+                op_name = buffer;
+                color = "#FF8C00";
+                break;
+            }
+
+            case CALL:
+            {
+                snprintf(buffer, sizeof(buffer), "CALL (%s)", node->name);
+                op_name = buffer;
+                color = "#87CEFA";
+                break;
+            }
+            case COMMA:  op_name = "COMMA (,)"; color = "#DDA0DD"; break;
         }
         fprintf (out, "  N%p [label = \"{ OP | %s }\", fillcolor = \"%s\"];\n",
                 (void*)node, op_name, color);
@@ -151,7 +170,7 @@ void                  Run_Draw                (const struct Node* node, FILE* ou
     }
 }
 
-void                  Save_Tree               (struct Node* node, FILE* file_save)
+void Save_Tree(struct Node* node, FILE* file_save)
 {
     if (node == NULL)
     {
@@ -159,21 +178,35 @@ void                  Save_Tree               (struct Node* node, FILE* file_sav
         return;
     }
 
-    int type = node->type;
-
-    switch (type)
+    switch (node->type)
     {
-        case VAR: fprintf(file_save, "( VAR %s " , node->name); break;
-        case NUM: fprintf(file_save, "( NUM %lg ", node->val);  break;
-        case OP:  fprintf(file_save, "( OP  %lg ", node->val);  break;
-    }
+        case VAR:
+            fprintf(file_save, "( VAR %s ", node->name);
+            break;
 
+        case NUM:
+            fprintf(file_save, "( NUM %.17g ", node->val);
+            break;
+
+        case OP:
+        {
+            if (node->val == FUNC)
+                fprintf(file_save, "( FUNC %s ", node->name);
+
+            else if (node->val == CALL)
+                fprintf(file_save, "( CALL %s ", node->name);
+
+            else
+                fprintf(file_save, "( OP %d ", (int)node->val);
+
+            break;
+        }
+    }
 
     Save_Tree(node->left, file_save);
     Save_Tree(node->right, file_save);
 
     fprintf(file_save, ") ");
-
 }
 
 int                  Upload_Data             (char** buffer, struct Node** Tree_1, const char* database)
@@ -230,8 +263,8 @@ struct Node*   Load_Tree_From_Buffer   (char** ptr)
         }
 
         char name[32] = { };
-        char val[32] = { } ;
-        if (sscanf (buffer, "%31s %31s", name, val) != 2 )
+        char val[64] = { } ;
+        if (sscanf (buffer, "%31s %63s", name, val) != 2 )
         {
             printf ("Expected 2 value: name of type and value");
         }
@@ -242,7 +275,16 @@ struct Node*   Load_Tree_From_Buffer   (char** ptr)
 
         if      ( strcmp (name, "NUM") == 0) node = New_Node  (NUM, figure, NULL, NULL);
         else if ( strcmp (name, "VAR") == 0) node = New_var   (val);
-        else if ( strcmp (name, "OP")  == 0)  node = New_Node (OP, figure, NULL, NULL);
+        else if ( strcmp (name, "OP")  == 0) node = New_Node (OP, figure, NULL, NULL);
+        else if ( strcmp (name, "FUNC") == 0) node = New_Named_Op (FUNC, val, NULL, NULL);
+        else if ( strcmp (name, "CALL") == 0) node = New_Named_Op (CALL, val, NULL, NULL);
+
+
+        else
+        {
+            fprintf(stderr, "Unknown node type: %s\n", name);
+            exit(EXIT_FAILURE);
+        }
 
         //node = Add(parrent, buffer, main_tree, choise);
 
@@ -271,36 +313,54 @@ void                  Run_Compare             (struct Node* tree1, struct Node* 
     else               printf ("Bad: Trees aren't equal\n");
 }
 
-int Compare_Tree (const struct Node* tree1, const struct Node* tree2)
+int Compare_Tree(const struct Node* tree1, const struct Node* tree2)
 {
-    if ( tree1 == NULL && tree2 == NULL) return 0;
-    if ( tree1 == NULL && tree2 != NULL) return 1;
-    if ( tree1 != NULL && tree2 == NULL) return 1;
+    if (tree1 == NULL && tree2 == NULL)
+        return 0;
 
-    if (tree1->type == tree2->type)
-    {
-        if ( tree1->type == NUM && fabs(tree2->val - tree1->val) >= 1e-9)
-        {
-            return 1;
-        }
-        if ( tree1->type == OP && (tree2->val != tree1->val))
-        {
-            return 1;
-        }
-        if ( tree1->type == VAR && (strcmp (tree2->name, tree1->name)) != 0)
-        {
-            return 1;
-        }
-
-        int left_stick =  Compare_Tree (tree1->left,  tree2->left);
-        int right_stick = Compare_Tree (tree1->right, tree2->right);
-
-        if (left_stick == 0 && right_stick == 0) return 0;
-        else return 1;
-    }
-    else
-    {
+    if (tree1 == NULL || tree2 == NULL)
         return 1;
+
+    if (tree1->type != tree2->type)
+        return 1;
+
+    if (tree1->type == NUM && fabs(tree1->val - tree2->val) >= 1e-9)
+        return 1;
+
+    if (tree1->type == OP && tree1->val != tree2->val)
+        return 1;
+
+    if ((tree1->name == NULL) != (tree2->name == NULL))
+        return 1;
+
+    if (tree1->name != NULL && strcmp(tree1->name, tree2->name) != 0)
+        return 1;
+
+    if (Compare_Tree(tree1->left, tree2->left) != 0)
+        return 1;
+
+    if (Compare_Tree(tree1->right, tree2->right) != 0)
+        return 1;
+
+    return 0;
+}
+
+
+struct Node* New_Named_Op (int op, const char* name,
+                           struct Node* left, struct Node* right)
+{
+    char* new_name = calloc(strlen(name) + 1, sizeof(char));
+
+    if (new_name == NULL)
+    {
+        fprintf(stderr, "Memory allocation failed in New_Named_Op\n");
+        exit(EXIT_FAILURE);
     }
 
+    strcpy(new_name, name);
+
+    struct Node* node = New_Node(OP, op, left, right);
+    node->name = new_name;
+
+    return node;
 }

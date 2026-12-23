@@ -1,15 +1,24 @@
-PUSH 0
+PUSH 1
 POPm [0]
-:0
+:1
 PUSHm [0]
-PUSH 100000
-JAE :1
+PUSH 5
+JA :2
+PUSHm [0]
+PUSH 2
+CALL :0
 PUSHm [0]
 PUSH 1
 ADD
 POPm [0]
-JMP :0
-:1
-PUSHm [0]
-OUT
+JMP :1
+:2
 HLT
+:0
+POPm [2]
+POPm [1]
+PUSHm [1]
+PUSHm [2]
+MUL
+OUT
+RET
